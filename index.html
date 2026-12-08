@@ -10,6 +10,13 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://unpkg.com/html-docx-js/dist/html-docx.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script>
+  if(typeof pdfjsLib !== 'undefined'){
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+  }
+</script>
 <style>
   :root{
     --navy:#132a4c;
@@ -89,6 +96,23 @@
   }
   .tab-btn.active{color:var(--navy);border-bottom-color:var(--gold);}
   .tab-btn:hover{color:var(--navy);}
+  .mode-nav{display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap;}
+  .mode-btn{
+    background:#fff;border:1.5px solid var(--line);padding:10px 18px;border-radius:10px;
+    font-family:inherit;font-size:14px;font-weight:700;color:#777;cursor:pointer;
+    box-shadow:0 1px 3px rgba(0,0,0,.04);transition:all .15s;
+  }
+  .mode-btn:hover{border-color:var(--gold);color:var(--navy);}
+  .mode-btn.active{background:var(--navy);border-color:var(--navy);color:#fff;}
+  /* --- Renewal mode: distinct visual theme (teal) so it reads as a different form --- */
+  #modeRenewalWrap .card{border-top:3px solid #0e6e68;}
+  #modeRenewalWrap .card h3{color:#0e4a46;}
+  #modeRenewalWrap .card h3 .dot{background:#0e6e68;}
+  #modeRenewalWrap .tab-btn.active{color:#0e4a46;border-bottom-color:#0e6e68;}
+  #modeRenewalWrap .inv-card{border-top:3px solid #0e6e68;}
+  #modeRenewalWrap .inv-card h3 .dot{background:#0e6e68;}
+  #modeRenewalWrap .btn-gold{background:#0e6e68;border-color:#0e6e68;}
+  #modeRenewalWrap .btn-gold:hover{background:#0a5450;}
   table.summary-tab-table{width:100%;border-collapse:collapse;font-size:13px;}
   table.summary-tab-table th,table.summary-tab-table td{border:1px solid var(--line);padding:8px 10px;text-align:left;}
   table.summary-tab-table th{background:#f4ecd9;color:#5a4110;font-weight:700;}
@@ -135,6 +159,10 @@
   }
   .photo-btn:hover{background:#f1f4f8;}
   .photo-rm{background:none;border:none;color:var(--red);cursor:pointer;font-size:12px;font-family:inherit;text-align:left;padding:0;}
+  .scan-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+  .scan-status{font-size:12px;color:#777;}
+  .scan-status.ok{color:#1d6b1d;font-weight:600;}
+  .scan-status.err{color:var(--red);font-weight:600;}
   .rm-btn{background:none;border:none;color:var(--red);cursor:pointer;font-size:12.5px;font-family:inherit;}
   .add-btn{
     align-self:flex-start;background:#f4ecd9;border:1px dashed var(--gold);color:#7a5a12;
@@ -261,6 +289,48 @@
     .preview-toolbar h3{font-size:12.5px;}
   }
 
+  /* ---------- Invoice (ໃບຄິດໄລ່) ---------- */
+  .doc-page.invoice-page{
+    padding:0.6in 0.8in;
+    font-family:'PhetsarathOT','Phetsarath OT','Noto Sans Lao',serif;
+    font-size:12pt; line-height:1.6;
+  }
+  .doc-page.invoice-page .doc-hd .t1,.doc-page.invoice-page .doc-hd .t2{font-size:13pt;}
+  .doc-page.invoice-page .doc-title{font-size:16pt;text-decoration:underline;margin:4mm 0 3mm;}
+  .doc-page.invoice-page table.inv-table{width:100%;border-collapse:collapse;font-size:11.5pt;margin-top:3mm;}
+  .doc-page.invoice-page table.inv-table th,.doc-page.invoice-page table.inv-table td{border:1px solid #333;padding:5px 7px;vertical-align:top;}
+  .doc-page.invoice-page table.inv-table th{text-align:center;font-weight:700;background:#fff;}
+  .doc-page.invoice-page table.inv-table td.inv-desc{text-align:left;}
+  .doc-page.invoice-page table.inv-table td.inv-num{text-align:center;}
+  .doc-page.invoice-page table.inv-table td.inv-amt{text-align:right;}
+  .doc-page.invoice-page .inv-worker-name{color:#b30000;font-weight:700;}
+  .doc-page.invoice-page .inv-line{display:block;margin:2px 0;}
+  .doc-page.invoice-page .inv-total-row td{font-weight:700;}
+  .doc-page.invoice-page .inv-no-line{font-weight:700;}
+  .inv-card{background:#fbf9f3;border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:14px;}
+  .inv-rate-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px;}
+  .inv-rate-grid .field label{font-size:12px;}
+  .inv-worker-row{display:grid;grid-template-columns:auto 1fr 110px 140px 120px;gap:8px;align-items:center;
+    padding:8px 6px;border-bottom:1px solid var(--line);font-size:13px;}
+  .inv-worker-row.header{font-weight:700;color:var(--navy);border-bottom:2px solid var(--navy);}
+  .inv-bulk-row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center;}
+  .inv-bulk-row button{background:#fff;border:1px solid var(--navy);color:var(--navy);border-radius:7px;
+    padding:6px 12px;font-size:12.5px;cursor:pointer;font-family:inherit;}
+  .inv-bulk-row button:hover{background:#f1f4f8;}
+  .inv-total-box{text-align:right;font-size:15px;font-weight:700;color:var(--navy);margin-top:8px;}
+  .inv-list-item{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    padding:9px 10px;border-bottom:1px solid var(--line);font-size:13px;}
+  .inv-list-item.cancelled{opacity:.55;}
+  .inv-badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;margin-left:6px;}
+  .inv-badge.active{background:#e4f3e4;color:#1d6b1d;}
+  .inv-badge.cancelled{background:#f5e0e0;color:#8a2020;}
+  .inv-warn{background:#fff6e0;border:1px solid #e0c060;color:#7a5a12;border-radius:8px;padding:8px 12px;font-size:12.5px;margin:8px 0;}
+  @media (max-width:860px){
+    .inv-rate-grid{grid-template-columns:1fr 1fr;}
+    .inv-worker-row{grid-template-columns:1fr;gap:3px;}
+    .inv-worker-row.header{display:none;}
+  }
+
   /* ---------- Mobile responsive ---------- */
   .menu-btn{display:none;}
   .sidebar-backdrop{display:none;}
@@ -382,9 +452,16 @@
       <span class="status-pill" id="statusPill">ຍັງບໍ່ໄດ້ບັນທຶກ</span>
     </div>
 
+    <div class="mode-nav">
+      <button class="mode-btn active" id="modeBtnImport" onclick="switchMode('import')">📝 ນຳເຂົ້າແຮງງານໃໝ່</button>
+      <button class="mode-btn" id="modeBtnRenewal" onclick="switchMode('renewal')">📄 ຂໍຕໍ່ບັດອະນຸຍາດ</button>
+    </div>
+
+    <div id="modeImportWrap">
     <div class="tab-nav">
       <button class="tab-btn active" id="tabBtnForm" onclick="switchTab('form')">📝 ຕື່ມຟອມ</button>
       <button class="tab-btn" id="tabBtnSummary" onclick="switchTab('summary')">📊 ສະຫຼຸບການນຳເຂົ້າແຮງງານ</button>
+      <button class="tab-btn" id="tabBtnInvoice" onclick="switchTab('invoice')">🧾 ໃບຄິດໄລ່</button>
     </div>
 
     <div id="tabForm">
@@ -533,6 +610,248 @@
         </div>
       </div>
     </div>
+
+    <!-- ============ INVOICE TAB (ໃບຄິດໄລ່) ============ -->
+    <div id="tabInvoice" style="display:none">
+      <div class="inv-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h3 style="margin:0"><span class="dot"></span>ອັດຕາຄ່າບໍລິການ (ຕັ້ງຄ່າ)</h3>
+          <button class="rec-dup-btn" style="color:var(--navy);background:#f1f4f8" onclick="toggleRateSettings()" id="rateToggleBtn">⚙️ ແກ້ອັດຕາ</button>
+        </div>
+        <div class="hint">ການແກ້ອັດຕາຈະມີຜົນສະເພາະໃບຄິດໄລ່ທີ່ອອກໃໝ່ເທົ່ານັ້ນ ໃບເກົ່າຈະບໍ່ປ່ຽນລາຄາ</div>
+        <div id="rateSettingsBox" style="display:none">
+          <div class="inv-rate-grid">
+            <div class="field"><label>1 ເດືອນ (ກີບ)</label><input type="number" id="rate_1"></div>
+            <div class="field"><label>3 ເດືອນ (ກີບ)</label><input type="number" id="rate_3"></div>
+            <div class="field"><label>6 ເດືອນ (ກີບ)</label><input type="number" id="rate_6"></div>
+            <div class="field"><label>12 ເດືອນ (ກີບ)</label><input type="number" id="rate_12"></div>
+          </div>
+          <div style="margin-top:10px"><button class="btn btn-gold" onclick="saveInvoiceRates()">💾 ບັນທຶກອັດຕາ</button></div>
+        </div>
+      </div>
+
+      <div class="inv-card">
+        <h3 style="margin:0 0 10px"><span class="dot"></span>ສ້າງໃບຄິດໄລ່ໃໝ່</h3>
+        <div class="grid g2">
+          <div class="field"><label>ດຶງຂໍ້ມູນຈາກບັນທຶກທີ່ບັນທຶກແລ້ວ</label>
+            <select id="inv_recordSelect" onchange="onInvoiceRecordSelect()"><option value="">-- ເລືອກບັນທຶກ --</option></select>
+          </div>
+          <div class="field"><label>ຊື່ບໍລິສັດ</label><input type="text" id="inv_companyName" placeholder="ຈະຕື່ມໃຫ້ອັດຕະໂນມັດຈາກບັນທຶກ"></div>
+        </div>
+        <div id="invWorkersBox" style="margin-top:10px;display:none">
+          <div class="inv-bulk-row">
+            <span style="font-size:12.5px;color:#777">ເລືອກ/ຍົກເລີກທັງໝົດ:</span>
+            <button onclick="selectAllInvoiceWorkers(true)">ເລືອກທັງໝົດ</button>
+            <button onclick="selectAllInvoiceWorkers(false)">ບໍ່ເລືອກເລີຍ</button>
+          </div>
+          <div class="hint">ໄລຍະເວລາດຶງມາຈາກ "ໄລຍະເວລາເຮັດວຽກ" ທີ່ຕື່ມໄວ້ໃນຟອມຂອງແຕ່ລະຄົນງານແລ້ວ (ແກ້ໄຂໄດ້ທີ່ແທັບ ຕື່ມຟອມ)</div>
+          <div class="inv-worker-row header">
+            <span></span><span>ຊື່ ແລະ ນາມສະກຸນ / ສັນຊາດ / ເລກທີພາສປອດ</span><span>ໄລຍະ</span><span>ອັດຕາ</span><span>ມູນຄ່າ</span>
+          </div>
+          <div id="invWorkerRows"></div>
+          <div class="inv-total-box" id="invTotalBox">ມູນຄ່າລວມ: 0 ກີບ</div>
+          <div id="invDupWarn"></div>
+          <div class="actions" style="margin-top:10px">
+            <button class="btn btn-gold" onclick="generateInvoice()">🧾 ສ້າງໃບຄິດໄລ່ (ອອກເລກທີໃໝ່)</button>
+            <button class="btn btn-outline" onclick="previewCurrentInvoice()" id="invPreviewBtn" style="display:none">👁️ ເບິ່ງຕົວຢ່າງ</button>
+            <button class="btn btn-outline" onclick="printCurrentInvoice()" id="invPrintBtn" style="display:none">🖨️ ພິມ</button>
+            <button class="btn btn-outline" onclick="downloadInvoicePDF()" id="invPdfBtn" style="display:none">⬇️ PDF</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="inv-card">
+        <h3 style="margin:0 0 10px"><span class="dot"></span>ປະຫວັດໃບຄິດໄລ່ທີ່ອອກແລ້ວ</h3>
+        <input class="rec-search" id="invSearch" placeholder="ຄົ້ນຫາຊື່ບໍລິສັດ ຫຼື ເລກທີໃບ..." oninput="renderInvoiceList()">
+        <div id="invoiceListBox" style="margin-top:8px"></div>
+      </div>
+    </div>
+    </div><!-- /modeImportWrap -->
+
+    <!-- ============================================================ -->
+    <!-- ============ RENEWAL MODE (ຟອມຂໍຕໍ່ບັດອະນຸຍາດ) ============ -->
+    <!-- ============================================================ -->
+    <div id="modeRenewalWrap" style="display:none">
+      <div class="tab-nav">
+        <button class="tab-btn active" id="rnTabBtnForm" onclick="switchRenewalTab('form')">📝 ຕື່ມຟອມ</button>
+        <button class="tab-btn" id="rnTabBtnSummary" onclick="switchRenewalTab('summary')">📊 ສະຫຼຸບການຂໍຕໍ່ບັດ</button>
+        <button class="tab-btn" id="rnTabBtnInvoice" onclick="switchRenewalTab('invoice')">🧾 ໃບຄິດໄລ່ຄ່າຕໍ່ບັດ</button>
+      </div>
+
+      <div id="rnTabForm">
+      <!-- Company -->
+      <div class="card">
+        <h3><span class="dot"></span>1. ຂໍ້ມູນວິສາຫະກິດ / ຜູ້ໃຊ້ແຮງງານ</h3>
+        <div class="grid">
+          <div class="field"><label>ຊື່ວິສາຫະກິດ</label><input id="rn_c_name" list="dl_c_name" type="text"></div>
+          <div class="field"><label>ເລກທີເອກະສານ</label><input id="rn_c_docno" list="dl_c_docno" type="text" placeholder="ເຊັ່ນ 025/ຫອ"></div>
+          <div class="field"><label>ວັນທີເອກະສານ</label><input id="rn_c_date" type="date"></div>
+          <div class="field"><label>ແຂວງ</label><input id="rn_c_province" list="dl_c_province" type="text" value="ສະຫວັນນະເຂດ"></div>
+          <div class="field"><label>ເມືອງ</label><input id="rn_c_district" list="dl_c_district" type="text"></div>
+          <div class="field"><label>ບ້ານ / ທີ່ຕັ້ງ</label><input id="rn_c_village" list="dl_c_village" type="text"></div>
+          <div class="field"><label>ໂທລະສັບ</label><input id="rn_c_phone" list="dl_c_phone" type="text"></div>
+          <div class="field"><label>ອີເມວ</label><input id="rn_c_email" list="dl_c_email" type="text"></div>
+        </div>
+      </div>
+
+      <!-- Director -->
+      <div class="card">
+        <h3><span class="dot"></span>2. ອຳນວຍການ / ຜູ້ຕາງໜ້າບໍລິສັດ</h3>
+        <div class="grid">
+          <div class="field"><label>ຊື່ ແລະ ນາມສະກຸນ</label><input id="rn_g_name" list="dl_g_name" type="text"></div>
+          <div class="field"><label>ອາຍຸ</label><input id="rn_g_age" type="number"></div>
+          <div class="field"><label>ສັນຊາດ</label><input id="rn_g_nat" type="text" value="ລາວ"></div>
+          <div class="field"><label>ຕຳແໜ່ງ / ຖານະ</label><input id="rn_g_position" list="dl_g_position" type="text" placeholder="ຜູ້ອຳນວຍການ"></div>
+        </div>
+      </div>
+
+      <!-- Contract terms -->
+      <div class="card">
+        <h3><span class="dot"></span>3. ເງື່ອນໄຂສັນຍາແຮງງານ (ໃຊ້ຮ່ວມກັນທຸກຄົນງານ)</h3>
+        <div class="grid g4">
+          <div class="field"><label>ປະເພດສັນຍາ</label>
+            <select id="rn_k_type"><option value="ມີກຳນົດ">ມີກຳນົດ</option><option value="ບໍ່ມີກຳນົດ">ບໍ່ມີກຳນົດ</option></select>
+          </div>
+          <div class="field"><label>ວັນທີເລີ່ມສັນຍາ</label><input id="rn_k_start" type="date"></div>
+          <div class="field"><label>ວັນທີສິ້ນສຸດ</label><input id="rn_k_end" type="date"></div>
+          <div class="field"><label>ໄລຍະທົດລອງງານ (ເດືອນ)</label><input id="rn_k_trial" type="number"></div>
+          <div class="field"><label>ເງິນເດືອນພື້ນຖານ (ກີບ)</label><input id="rn_k_salary" type="text"></div>
+          <div class="field"><label>ຮູບແບບຈ່າຍ</label><input id="rn_k_paytype" list="dl_k_paytype" type="text" placeholder="ໂອນເຂົ້າບັນຊີ / ເປັນເງິນ"></div>
+          <div class="field"><label>ຈ່າຍທຸກວັນທີ (ຂອງເດືອນ)</label><input id="rn_k_payday" list="dl_k_payday" type="text"></div>
+          <div class="field"><label>ປະກັນສັງຄົມ</label>
+            <select id="rn_k_insurance"><option value="ມີເງິນອຸດໜູນ">ມີເງິນອຸດໜູນ</option><option value="ບໍ່ມີເງິນອຸດໜູນ">ບໍ່ມີເງິນອຸດໜູນ</option></select>
+          </div>
+          <div class="field" style="grid-column:span 2"><label>ຊົ່ວໂມງເຮັດວຽກ (ຕໍ່ອາທິດ / ຕໍ່ວັນ)</label><input id="rn_k_hours" list="dl_k_hours" type="text" placeholder="48 ຊົ່ວໂມງ/ອາທິດ, ພັກທຸກວັນອາທິດ"></div>
+          <div class="field" style="grid-column:span 2"><label>ອັດຕາເງິນເພີ່ມໂມງ (ວັນທຳມະດາ / ວັນພັກ)</label><input id="rn_k_ot" list="dl_k_ot" type="text" placeholder="150% / 200%"></div>
+        </div>
+        <div class="field" style="margin-top:12px"><label>ເງື່ອນໄຂອື່ນໆ</label><textarea id="rn_k_other"></textarea></div>
+      </div>
+
+      <!-- Renewal request letter -->
+      <div class="card">
+        <h3><span class="dot"></span>4. ໃບສະເໜີ (ຂໍຕໍ່ບັດອະນຸຍາດເຮັດວຽກ)</h3>
+        <div class="grid g2">
+          <div class="field"><label>ໃບອະນຸຍາດເຮັດວຽກເດີມ ເລກທີ</label><input id="rn_r_prevno" list="dl_r_prevno" type="text" placeholder="ເລກທີ ໃບອະນຸຍາດເຮັດວຽກສະບັບເດີມ"></div>
+          <div class="field"><label>ລົງວັນທີ (ໃບອະນຸຍາດເດີມ)</label><input id="rn_r_prevdate" type="date"></div>
+          <div class="field"><label>ຂອງພະແນກ ແຮງງານ ແຂວງ</label><input id="rn_r_dept" list="dl_r_dept" type="text" placeholder="ພະແນກແຮງງານ ແລະ ສະຫວັດດີການສັງຄົມ ແຂວງສະຫວັນນະເຂດ"></div>
+          <div class="field"><label>ຕຳແໜ່ງງານທີ່ຈະຕໍ່ບັດ</label><input id="rn_r_position" list="dl_r_position" type="text" placeholder="ວິຊາການ"></div>
+        </div>
+        <div class="hint">ຈຳນວນຄົນງານ, ຈຳນວນຍິງ, ສັນຊາດ ແລະ ໄລຍະເວລາຈະຄິດໄລ່ອັດຕະໂນມັດຈາກລາຍຊື່ຄົນງານດ້ານລຸ່ມ</div>
+      </div>
+
+      <!-- Power of attorney -->
+      <div class="card">
+        <h3><span class="dot"></span>5. ໃບມອບສິດ (ຜູ້ຮັບມອບສິດໄປຕິດຕໍ່ວຽກ)</h3>
+        <div class="grid">
+          <div class="field"><label>ຊື່ຜູ້ຮັບມອບສິດ</label><input id="rn_p_name" list="dl_p_name" type="text"></div>
+          <div class="field"><label>ເລກບັດປະຈຳຕົວ</label><input id="rn_p_id" list="dl_p_id" type="text"></div>
+          <div class="field"><label>ໂທລະສັບຕິດຕໍ່</label><input id="rn_p_phone" list="dl_p_phone" type="text"></div>
+          <div class="field"><label>ບ້ານ</label><input id="rn_p_village" list="dl_p_village" type="text"></div>
+          <div class="field"><label>ເມືອງ</label><input id="rn_p_district" list="dl_p_district" type="text"></div>
+          <div class="field"><label>ແຂວງ</label><input id="rn_p_province" list="dl_p_province" type="text"></div>
+        </div>
+      </div>
+
+      <!-- Workers -->
+      <div class="card">
+        <h3><span class="dot"></span>6. ລາຍຊື່ຄົນງານຕ່າງປະເທດ (ສູງສຸດ 8 ຄົນ)</h3>
+        <div class="workers-list" id="renewalWorkersList"></div>
+        <div style="margin-top:12px"><button class="add-btn" onclick="addRenewalWorker()">+ ເພີ່ມຄົນງານ</button></div>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-gold" onclick="saveRenewalRecord()">💾 ບັນທຶກຂໍ້ມູນ</button>
+        <button class="btn btn-outline" onclick="duplicateCurrentRenewalRecord()">📄 ສຳເນົາເປັນບັນທຶກໃໝ່</button>
+        <button class="btn btn-outline" onclick="openRenewalPreview()">👁️ ເບິ່ງຕົວຢ່າງ (Preview)</button>
+        <button class="btn btn-outline" onclick="generateAndPrintRenewal()">🖨️ ສ້າງ &amp; ພິມທັງໝົດ</button>
+        <button class="btn btn-outline" id="rnPdfBtn" onclick="downloadRenewalPDF()">⬇️ ບັນທຶກເປັນ PDF</button>
+        <button class="btn btn-outline" id="rnWordBtn" onclick="downloadRenewalWord()">📝 ບັນທຶກເປັນ Word</button>
+        <button class="btn btn-danger" onclick="deleteCurrentRenewal()">🗑️ ລຶບບັນທຶກນີ້</button>
+      </div>
+      </div>
+
+      <!-- ============ RENEWAL SUMMARY TAB ============ -->
+      <div id="rnTabSummary" style="display:none">
+        <div class="card">
+          <h3><span class="dot"></span>ຄົ້ນຫາ</h3>
+          <div class="grid g2">
+            <div class="field"><label>ຄົ້ນຫາຕາມຊື່ບໍລິສັດ</label><input type="text" id="rnSumSearchCompany" placeholder="ຊື່ບໍລິສັດ..." oninput="renderRenewalSummaryTab()"></div>
+            <div class="field"><label>ຄົ້ນຫາຕາມເລກທີໃບອະນຸຍາດເດີມ</label><input type="text" id="rnSumSearchQuota" placeholder="ເລກທີໃບອະນຸຍາດເດີມ..." oninput="renderRenewalSummaryTab()"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3><span class="dot"></span>ສະຫຼຸບ</h3>
+          <div id="rnSummaryStats" style="display:flex;gap:22px;flex-wrap:wrap;margin-bottom:14px;font-size:13.5px;color:var(--navy);font-weight:600"></div>
+          <div style="overflow-x:auto">
+            <table class="summary-tab-table">
+              <thead>
+                <tr>
+                  <th>ຮູບ</th><th>ຊື່ ແລະ ນາມສະກຸນ</th><th>ເພດ</th><th>ສັນຊາດ</th>
+                  <th>ເລກທີພາສປອດ</th><th>ວັນທີອອກພາສປອດ</th><th>ເຮັດວຽກຢູ່ບໍລິສັດ</th><th>ເລກໃບອະນຸຍາດເດີມ</th>
+                </tr>
+              </thead>
+              <tbody id="rnSummaryTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- ============ RENEWAL INVOICE TAB ============ -->
+      <div id="rnTabInvoice" style="display:none">
+        <div class="inv-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+            <h3 style="margin:0"><span class="dot"></span>ອັດຕາຄ່າບໍລິການຕໍ່ບັດ (ຕັ້ງຄ່າ)</h3>
+            <button class="rec-dup-btn" style="color:var(--navy);background:#f1f4f8" onclick="toggleRenewalRateSettings()" id="rnRateToggleBtn">⚙️ ແກ້ອັດຕາ</button>
+          </div>
+          <div class="hint">ການແກ້ອັດຕາຈະມີຜົນສະເພາະໃບຄິດໄລ່ທີ່ອອກໃໝ່ເທົ່ານັ້ນ ໃບເກົ່າຈະບໍ່ປ່ຽນລາຄາ — ອັດຕານີ້ແຍກຕ່າງຫາກຈາກອັດຕານຳເຂົ້າ</div>
+          <div id="rnRateSettingsBox" style="display:none">
+            <div class="inv-rate-grid">
+              <div class="field"><label>1 ເດືອນ (ກີບ)</label><input type="number" id="rnrate_1"></div>
+              <div class="field"><label>3 ເດືອນ (ກີບ)</label><input type="number" id="rnrate_3"></div>
+              <div class="field"><label>6 ເດືອນ (ກີບ)</label><input type="number" id="rnrate_6"></div>
+              <div class="field"><label>12 ເດືອນ (ກີບ)</label><input type="number" id="rnrate_12"></div>
+            </div>
+            <div style="margin-top:10px"><button class="btn btn-gold" onclick="saveRenewalRates()">💾 ບັນທຶກອັດຕາ</button></div>
+          </div>
+        </div>
+
+        <div class="inv-card">
+          <h3 style="margin:0 0 10px"><span class="dot"></span>ສ້າງໃບຄິດໄລ່ຄ່າຕໍ່ບັດໃໝ່</h3>
+          <div class="grid g2">
+            <div class="field"><label>ດຶງຂໍ້ມູນຈາກບັນທຶກທີ່ບັນທຶກແລ້ວ</label>
+              <select id="rninv_recordSelect" onchange="onRenewalInvoiceRecordSelect()"><option value="">-- ເລືອກບັນທຶກ --</option></select>
+            </div>
+            <div class="field"><label>ຊື່ບໍລິສັດ</label><input type="text" id="rninv_companyName" placeholder="ຈະຕື່ມໃຫ້ອັດຕະໂນມັດຈາກບັນທຶກ"></div>
+          </div>
+          <div id="rnInvWorkersBox" style="margin-top:10px;display:none">
+            <div class="inv-bulk-row">
+              <span style="font-size:12.5px;color:#777">ເລືອກ/ຍົກເລີກທັງໝົດ:</span>
+              <button onclick="selectAllRenewalInvoiceWorkers(true)">ເລືອກທັງໝົດ</button>
+              <button onclick="selectAllRenewalInvoiceWorkers(false)">ບໍ່ເລືອກເລີຍ</button>
+            </div>
+            <div class="hint">ໄລຍະເວລາດຶງມາຈາກ "ໄລຍະເວລາເຮັດວຽກ" ທີ່ຕື່ມໄວ້ໃນຟອມຂອງແຕ່ລະຄົນງານແລ້ວ (ແກ້ໄຂໄດ້ທີ່ແທັບ ຕື່ມຟອມ)</div>
+            <div class="inv-worker-row header">
+              <span></span><span>ຊື່ ແລະ ນາມສະກຸນ / ສັນຊາດ / ເລກທີພາສປອດ</span><span>ໄລຍະ</span><span>ອັດຕາ</span><span>ມູນຄ່າ</span>
+            </div>
+            <div id="rnInvWorkerRows"></div>
+            <div class="inv-total-box" id="rnInvTotalBox">ມູນຄ່າລວມ: 0 ກີບ</div>
+            <div id="rnInvDupWarn"></div>
+            <div class="actions" style="margin-top:10px">
+              <button class="btn btn-gold" onclick="generateRenewalInvoice()">🧾 ສ້າງໃບຄິດໄລ່ (ອອກເລກທີໃໝ່)</button>
+              <button class="btn btn-outline" onclick="previewCurrentRenewalInvoice()" id="rnInvPreviewBtn" style="display:none">👁️ ເບິ່ງຕົວຢ່າງ</button>
+              <button class="btn btn-outline" onclick="printCurrentRenewalInvoice()" id="rnInvPrintBtn" style="display:none">🖨️ ພິມ</button>
+              <button class="btn btn-outline" onclick="downloadRenewalInvoicePDF()" id="rnInvPdfBtn" style="display:none">⬇️ PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="inv-card">
+          <h3 style="margin:0 0 10px"><span class="dot"></span>ປະຫວັດໃບຄິດໄລ່ຄ່າຕໍ່ບັດທີ່ອອກແລ້ວ</h3>
+          <input class="rec-search" id="rnInvSearch" placeholder="ຄົ້ນຫາຊື່ບໍລິສັດ ຫຼື ເລກທີໃບ..." oninput="renderRenewalInvoiceList()">
+          <div id="rnInvoiceListBox" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div><!-- /modeRenewalWrap -->
   </div>
 </div>
 
@@ -662,6 +981,7 @@ async function enterApp(){
   await initAutocomplete();
   await renderRecordList();
   if(workers.length===0) addWorker();
+  if(renewalWorkers.length===0) addRenewalWorker();
 }
 
 function openImportModal(){
@@ -744,10 +1064,16 @@ function workerRowHTML(w, idx){
       <div class="photo-preview">${w.photo ? `<img src="${w.photo}">` : `<span>3×4</span>`}</div>
       <div class="photo-btns">
         <label class="photo-btn">📷 ${w.photo?'ປ່ຽນຮູບ':'ເພີ່ມຮູບ (3×4)'}
-          <input type="file" accept="image/*" style="display:none" onchange="handlePhotoUpload(${idx}, this.files[0])">
+          <input type="file" accept="image/*,application/pdf,.pdf" style="display:none" onchange="handlePhotoUpload(${idx}, this.files[0])">
         </label>
         ${w.photo ? `<button type="button" class="photo-rm" onclick="removePhoto(${idx})">ລຶບຮູບ</button>` : ''}
       </div>
+    </div>
+    <div class="scan-row">
+      <label class="photo-btn">📇 ສະແກນພາສປອດ (ອັດຕະໂນມັດຕື່ມຂໍ້ມູນ)
+        <input type="file" accept="image/*,application/pdf,.pdf" style="display:none" onchange="scanPassport(${idx}, this.files[0])">
+      </label>
+      <span class="scan-status" id="scanStatus_${idx}"></span>
     </div>
     <div class="grid g4">
       <div class="field"><label>ຊື່</label><input type="text" data-f="firstName" list="dl_w_firstName" value="${esc(w.firstName)}"></div>
@@ -808,54 +1134,182 @@ function removeWorker(idx){
   renderWorkers();
 }
 
-function handlePhotoUpload(idx, file){
-  if(!file) return;
-  if(!file.type.startsWith('image/')){ alert('ກະລຸນາເລືອກໄຟລ໌ຮູບພາບ'); return; }
-  const reader = new FileReader();
-  reader.onload = (e)=>{
-    const img = new Image();
-    img.onload = async ()=>{
-      // resize/compress to a 3x4 passport-photo ratio to keep storage small
-      const targetW = 300, targetH = 400;
-      const canvas = document.createElement('canvas');
-      canvas.width = targetW; canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      const srcRatio = img.width/img.height, dstRatio = targetW/targetH;
-      let sx=0, sy=0, sw=img.width, sh=img.height;
-      if(srcRatio > dstRatio){ sw = img.height*dstRatio; sx = (img.width-sw)/2; }
-      else { sh = img.width/dstRatio; sy = (img.height-sh)/2; }
-      ctx.fillStyle = '#fff'; ctx.fillRect(0,0,targetW,targetH);
-      ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+/* ---------------- shared: accept image OR PDF as an image source ---------------- */
+function isPdfFile(file){
+  return !!file && (file.type==='application/pdf' || /\.pdf$/i.test(file.name||''));
+}
 
-      if(sb && currentUser){
-        canvas.toBlob(async (blob)=>{
-          try{
-            const path = `${currentUser.id}/${currentId||'draft'}_${idx}_${Date.now()}.jpg`;
-            const { error: upErr } = await sb.storage.from('worker-photos').upload(path, blob, {contentType:'image/jpeg', upsert:true});
-            if(upErr) throw upErr;
-            const { data } = sb.storage.from('worker-photos').getPublicUrl(path);
-            workers[idx].photo = data.publicUrl;
-          }catch(err){
-            console.error('photo upload failed, falling back to embedded image', err);
-            workers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
-          }
-          renderWorkers();
-        }, 'image/jpeg', 0.85);
-      } else {
-        workers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
-        renderWorkers();
-      }
+function loadImageFromFile(file){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = (e)=>{
+      const img = new Image();
+      img.onload = ()=>resolve(img);
+      img.onerror = ()=>reject(new Error('ບໍ່ສາມາດອ່ານຮູບນີ້ໄດ້'));
+      img.src = e.target.result;
     };
-    img.onerror = ()=> alert('ບໍ່ສາມາດອ່ານຮູບນີ້ໄດ້');
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
+    reader.onerror = ()=>reject(new Error('ອ່ານໄຟລ໌ບໍ່ສຳເລັດ'));
+    reader.readAsDataURL(file);
+  });
+}
+
+async function renderPdfFirstPageToCanvas(file, scale){
+  if(typeof pdfjsLib === 'undefined') throw new Error('ບໍ່ສາມາດໂຫຼດຕົວອ່ານ PDF ໄດ້ (ຕ້ອງການອິນເຕີເນັດ)');
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+  const page = await pdf.getPage(1);
+  const viewport = page.getViewport({scale: scale||2});
+  const canvas = document.createElement('canvas');
+  canvas.width = viewport.width; canvas.height = viewport.height;
+  await page.render({canvasContext: canvas.getContext('2d'), viewport}).promise;
+  return canvas;
+}
+
+// Returns an <img> or <canvas> (both work with ctx.drawImage / Tesseract) for
+// an uploaded image file OR the first page of an uploaded PDF file.
+async function loadImageOrPdfFile(file, pdfScale){
+  if(isPdfFile(file)) return renderPdfFirstPageToCanvas(file, pdfScale);
+  if(!file.type.startsWith('image/')) throw new Error('ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ ຫຼື PDF ເທົ່ານັ້ນ');
+  return loadImageFromFile(file);
+}
+
+async function handlePhotoUpload(idx, file){
+  if(!file) return;
+  let img;
+  try{ img = await loadImageOrPdfFile(file, 2); }
+  catch(e){ alert(e.message); return; }
+
+  // resize/compress to a 3x4 passport-photo ratio to keep storage small
+  const targetW = 300, targetH = 400;
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW; canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  const srcRatio = img.width/img.height, dstRatio = targetW/targetH;
+  let sx=0, sy=0, sw=img.width, sh=img.height;
+  if(srcRatio > dstRatio){ sw = img.height*dstRatio; sx = (img.width-sw)/2; }
+  else { sh = img.width/dstRatio; sy = (img.height-sh)/2; }
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,targetW,targetH);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+  if(sb && currentUser){
+    canvas.toBlob(async (blob)=>{
+      try{
+        const path = `${currentUser.id}/${currentId||'draft'}_${idx}_${Date.now()}.jpg`;
+        const { error: upErr } = await sb.storage.from('worker-photos').upload(path, blob, {contentType:'image/jpeg', upsert:true});
+        if(upErr) throw upErr;
+        const { data } = sb.storage.from('worker-photos').getPublicUrl(path);
+        workers[idx].photo = data.publicUrl;
+      }catch(err){
+        console.error('photo upload failed, falling back to embedded image', err);
+        workers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
+      }
+      renderWorkers();
+    }, 'image/jpeg', 0.85);
+  } else {
+    workers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
+    renderWorkers();
+  }
 }
 
 function removePhoto(idx){
   workers[idx].photo = '';
   renderWorkers();
 }
+
+/* ---------------- passport scan (MRZ OCR auto-fill) ---------------- */
+const MRZ_NATIONALITY_MAP = {
+  CHN:'ຈີນ', VNM:'ຫວຽດນາມ', THA:'ໄທ', KHM:'ກຳປູເຈຍ', MMR:'ມຽນມາ', LAO:'ລາວ',
+  KOR:'ເກົາຫຼີ', PHL:'ຟີລິບປິນ', IND:'ອິນເດຍ', IDN:'ອິນໂດເນເຊຍ', JPN:'ຍີ່ປຸ່ນ',
+  USA:'ອາເມລິກາ', GBR:'ອັງກິດ', AUS:'ອົດສະຕາລີ', RUS:'ລັດເຊຍ', FRA:'ຝຣັ່ງ',
+  DEU:'ເຢຍລະມັນ', TWN:'ໄຕ້ຫວັນ', HKG:'ຮົງກົງ', MYS:'ມາເລເຊຍ', SGP:'ສິງກະໂປ'
+};
+
+function mrzYearToFull(yy, kind){
+  const curYY = new Date().getFullYear()%100;
+  if(kind==='birth') return (yy > curYY ? 1900+yy : 2000+yy);
+  return 2000+yy; // expiry: modern passports are always 20xx
+}
+
+function mrzDateToISO(yymmdd, kind){
+  if(!/^\d{6}$/.test(yymmdd)) return '';
+  const yy = parseInt(yymmdd.slice(0,2),10);
+  const mm = yymmdd.slice(2,4), dd = yymmdd.slice(4,6);
+  if(Number(mm)<1||Number(mm)>12||Number(dd)<1||Number(dd)>31) return '';
+  return `${mrzYearToFull(yy,kind)}-${mm}-${dd}`;
+}
+
+function parsePassportText(rawText){
+  const lines = rawText.split(/\r?\n/).map(l=>l.replace(/\s+/g,'').toUpperCase()).filter(Boolean);
+  const candidates = lines.filter(l=>l.length>=30 && l.length<=44 && /^[A-Z0-9<]+$/.test(l));
+  let l1Idx = candidates.findIndex(l=>l.startsWith('P'));
+  if(l1Idx===-1 || !candidates[l1Idx+1]) return null;
+  let l1 = (candidates[l1Idx]+'<'.repeat(44)).slice(0,44);
+  let l2 = (candidates[l1Idx+1]+'<'.repeat(44)).slice(0,44);
+
+  const nameField = l1.slice(5).replace(/<+$/,'');
+  const [surnamePart='', givenPart=''] = nameField.split('<<');
+  const surname = surnamePart.replace(/</g,' ').trim();
+  const given = givenPart.replace(/</g,' ').trim();
+
+  const passportNo = l2.slice(0,9).replace(/</g,'');
+  if(!passportNo) return null;
+  const nationalityCode = l2.slice(10,13).replace(/</g,'');
+  const dob = mrzDateToISO(l2.slice(13,19), 'birth');
+  const sexChar = l2.slice(20,21);
+  const expiry = mrzDateToISO(l2.slice(21,27), 'expiry');
+  const sex = sexChar==='M' ? 'ຊາຍ' : (sexChar==='F' ? 'ຍິງ' : '');
+  const nationality = MRZ_NATIONALITY_MAP[nationalityCode] || nationalityCode;
+
+  // the passport issue date is NOT part of the MRZ — try to find it in the
+  // plain printed text (the date that is neither the birth nor expiry date)
+  const monthMap = {JAN:'01',FEB:'02',MAR:'03',APR:'04',MAY:'05',JUN:'06',JUL:'07',AUG:'08',SEP:'09',OCT:'10',NOV:'11',DEC:'12'};
+  // Chinese passports print the date twice, e.g. "09 10月/OCT 2026" (day, then
+  // the month repeated as a number before the English abbreviation) — the
+  // optional middle group keeps the FIRST number as the day in that case.
+  const dateRe = /(\d{1,2})\s+(?:\d{1,2}\s*月?\s*\/?\s*)?(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\D{0,4}(\d{4})/g;
+  const foundDates = [];
+  let m;
+  while((m = dateRe.exec(rawText.toUpperCase()))){
+    foundDates.push(`${m[3]}-${monthMap[m[2]]}-${m[1].padStart(2,'0')}`);
+  }
+  let passportIssueDate = foundDates.find(fd=>fd!==dob && fd!==expiry) || '';
+
+  return { firstName:given, lastName:surname, sex, dob, nationality, country:nationality, passportNo, passportIssueDate };
+}
+
+async function scanPassport(idx, file){
+  if(!file) return;
+  const statusEl = document.getElementById('scanStatus_'+idx);
+  if(typeof Tesseract === 'undefined'){
+    if(statusEl){ statusEl.textContent = 'ບໍ່ສາມາດໂຫຼດຕົວສະແກນໄດ້ (ຕ້ອງການອິນເຕີເນັດ)'; statusEl.className='scan-status err'; }
+    return;
+  }
+  if(!isPdfFile(file) && !file.type.startsWith('image/')){
+    if(statusEl){ statusEl.textContent = 'ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ ຫຼື PDF ເທົ່ານັ້ນ'; statusEl.className='scan-status err'; }
+    return;
+  }
+  if(statusEl){ statusEl.textContent = 'ກຳລັງສະແກນພາສປອດ... (ອາດໃຊ້ເວລາ 10-30 ວິນາທີ)'; statusEl.className='scan-status'; }
+  try{
+    // PDF -> render page 1 to a canvas (at higher scale for small MRZ text); Tesseract accepts a canvas directly
+    const ocrSource = isPdfFile(file) ? await renderPdfFirstPageToCanvas(file, 3) : file;
+    const { data:{ text } } = await Tesseract.recognize(ocrSource, 'eng');
+    const parsed = parsePassportText(text);
+    const freshStatusEl = document.getElementById('scanStatus_'+idx); // DOM may not have re-rendered, same element
+    if(!parsed){
+      if(freshStatusEl){ freshStatusEl.textContent = '❌ ສະແກນບໍ່ອອກ — ກະລຸນາລອງຮູບທີ່ຊັດກວ່າ ຫຼື ຕື່ມຂໍ້ມູນເອງ'; freshStatusEl.className='scan-status err'; }
+      return;
+    }
+    Object.assign(workers[idx], parsed);
+    renderWorkers();
+    const newStatusEl = document.getElementById('scanStatus_'+idx);
+    if(newStatusEl){ newStatusEl.textContent = '✅ ສະແກນສຳເລັດ — ກະລຸນາກວດຄືນຂໍ້ມູນທຸກຊ່ອງໃຫ້ຖືກຕ້ອງ'; newStatusEl.className='scan-status ok'; }
+  }catch(e){
+    console.error('passport scan failed', e);
+    const errStatusEl = document.getElementById('scanStatus_'+idx);
+    if(errStatusEl){ errStatusEl.textContent = 'ເກີດຂໍ້ຜິດພາດ: '+e.message; errStatusEl.className='scan-status err'; }
+  }
+}
+
 function renderWorkers(){
   const el = document.getElementById('workersList');
   if(workers.length===0){
@@ -931,6 +1385,9 @@ const STATIC_HIST_FIELDS = ['c_name','c_docno','c_province','c_district','c_vill
   'r_ref','p_name','p_id','p_phone','p_village','p_district','p_province',
   'v_bizregno','v_investno','v_taxno','v_importno','v_checkpoint'];
 const WORKER_HIST_FIELDS = ['firstName','lastName','country','nationality','race','passportNo','position','salary','province','district','village'];
+const RENEWAL_SHARED_HIST_FIELDS = ['c_name','c_docno','c_province','c_district','c_village','c_phone','c_email',
+  'g_name','g_position','k_paytype','k_payday','k_hours','k_ot','p_name','p_id','p_phone','p_village','p_district','p_province'];
+const RENEWAL_ONLY_HIST_FIELDS = ['r_prevno','r_dept','r_position'];
 let historyCache = {}; // key -> array of values, loaded from Supabase once per session
 
 async function loadHistoryFromSupabase(){
@@ -995,6 +1452,13 @@ async function initAutocomplete(){
   WORKER_HIST_FIELDS.forEach(f=>{
     ensureDatalist('w_'+f);
     refreshDatalist('w_'+f);
+  });
+  RENEWAL_ONLY_HIST_FIELDS.forEach(key=>{
+    ensureDatalist(key);
+    refreshDatalist(key);
+    const input = document.getElementById('rn_'+key);
+    if(!input) return;
+    input.addEventListener('change', ()=> pushHistory(key, input.value));
   });
 }
 
@@ -1085,7 +1549,7 @@ async function deleteCurrent(){
 
 function newRecord(){
   currentId = null;
-  document.querySelectorAll('.card input, .card select, .card textarea').forEach(el=>{
+  document.querySelectorAll('#modeImportWrap .card input, #modeImportWrap .card select, #modeImportWrap .card textarea').forEach(el=>{
     if(el.type==='date'||el.type==='text'||el.type==='number'||el.tagName==='TEXTAREA') el.value='';
   });
   document.getElementById('c_province').value='ສະຫວັນນະເຂດ';
@@ -1099,12 +1563,14 @@ function newRecord(){
 
 /* ---------------- tabs ---------------- */
 function switchTab(name){
-  const isForm = name==='form';
-  document.getElementById('tabForm').style.display = isForm ? '' : 'none';
-  document.getElementById('tabSummary').style.display = isForm ? 'none' : '';
-  document.getElementById('tabBtnForm').classList.toggle('active', isForm);
-  document.getElementById('tabBtnSummary').classList.toggle('active', !isForm);
-  if(!isForm) renderSummaryTab();
+  document.getElementById('tabForm').style.display = name==='form' ? '' : 'none';
+  document.getElementById('tabSummary').style.display = name==='summary' ? '' : 'none';
+  document.getElementById('tabInvoice').style.display = name==='invoice' ? '' : 'none';
+  document.getElementById('tabBtnForm').classList.toggle('active', name==='form');
+  document.getElementById('tabBtnSummary').classList.toggle('active', name==='summary');
+  document.getElementById('tabBtnInvoice').classList.toggle('active', name==='invoice');
+  if(name==='summary') renderSummaryTab();
+  if(name==='invoice') renderInvoiceTab();
 }
 
 async function renderSummaryTab(){
@@ -1570,6 +2036,402 @@ function calcAge(dob){
   return age>=0 && age<130 ? age : '';
 }
 
+/* ================= ໃບຄິດໄລ່ (INVOICE / BILLING) ================= */
+const DEFAULT_INVOICE_RATES = {1:580000, 3:4950000, 6:6250000, 12:10000000};
+let invoiceRates = Object.assign({}, DEFAULT_INVOICE_RATES);
+let invoiceWorkingList = [];   // working rows for the invoice being built
+let invoiceSourceRecord = null;
+let currentInvoice = null;     // last generated / reprinted invoice
+let invoicesCache = [];
+const INV_RATES_KEY = 'form2_invoice_rates_v1';
+const INV_LIST_KEY = 'form2_invoices_v1';
+const INV_SEQ_KEY = 'form2_invoice_seq_v1';
+
+function fmtMoney(n){
+  const num = Number(n)||0;
+  return num.toLocaleString('en-US');
+}
+
+/* ---- rates ---- */
+async function loadInvoiceRates(){
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.from('form2_invoicing_rates').select('months,amount');
+      if(error) throw error;
+      if(data && data.length){
+        const r = {};
+        data.forEach(row=>{ r[row.months] = Number(row.amount); });
+        invoiceRates = Object.assign({}, DEFAULT_INVOICE_RATES, r);
+        return;
+      }
+    }catch(e){ console.error('load rates failed', e); }
+  }
+  try{
+    const local = JSON.parse(localStorage.getItem(INV_RATES_KEY));
+    if(local) { invoiceRates = Object.assign({}, DEFAULT_INVOICE_RATES, local); return; }
+  }catch(e){}
+  invoiceRates = Object.assign({}, DEFAULT_INVOICE_RATES);
+}
+
+function toggleRateSettings(){
+  const box = document.getElementById('rateSettingsBox');
+  const show = box.style.display==='none';
+  box.style.display = show ? '' : 'none';
+  if(show){
+    [1,3,6,12].forEach(m=>{ document.getElementById('rate_'+m).value = invoiceRates[m]; });
+  }
+}
+
+async function saveInvoiceRates(){
+  const next = {};
+  [1,3,6,12].forEach(m=>{ next[m] = Number(document.getElementById('rate_'+m).value)||0; });
+  if(sb && currentUser){
+    try{
+      for(const m of [1,3,6,12]){
+        await sb.from('form2_invoicing_rates').upsert({ months:m, amount:next[m], updated_by:currentUser.id, updated_at:new Date().toISOString() });
+      }
+    }catch(e){ console.error('save rates failed', e); alert('ບັນທຶກອັດຕາຂຶ້ນ Supabase ບໍ່ສຳເລັດ: '+e.message); }
+  } else {
+    localStorage.setItem(INV_RATES_KEY, JSON.stringify(next));
+  }
+  invoiceRates = next;
+  alert('ບັນທຶກອັດຕາແລ້ວ — ມີຜົນສະເພາະໃບຄິດໄລ່ທີ່ອອກໃໝ່ເທົ່ານັ້ນ');
+  toggleRateSettings();
+}
+
+/* ---- source record selection ---- */
+async function populateInvoiceRecordSelect(){
+  const sel = document.getElementById('inv_recordSelect');
+  const all = await getRecords();
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">-- ເລືອກບັນທຶກ --</option>' + all.map(r=>{
+    const n = (r.workers||[]).length;
+    const dateStr = r.savedAt ? fmtDMY(new Date(r.savedAt)) : '';
+    const label = `${r.company.name||'(ບໍ່ມີຊື່)'} — ${n} ຄົນ — ${dateStr}`;
+    return `<option value="${esc(r.id)}">${esc(label)}</option>`;
+  }).join('');
+  sel.value = cur;
+}
+
+async function onInvoiceRecordSelect(){
+  const id = document.getElementById('inv_recordSelect').value;
+  currentInvoice = null;
+  document.getElementById('invPreviewBtn').style.display = 'none';
+  document.getElementById('invPrintBtn').style.display = 'none';
+  document.getElementById('invPdfBtn').style.display = 'none';
+  document.getElementById('invDupWarn').innerHTML = '';
+  if(!id){ invoiceSourceRecord = null; invoiceWorkingList = []; document.getElementById('invWorkersBox').style.display='none'; return; }
+  const all = await getRecords();
+  const r = all.find(x=>x.id===id);
+  if(!r) return;
+  invoiceSourceRecord = r;
+  document.getElementById('inv_companyName').value = r.company.name||'';
+  invoiceWorkingList = (r.workers||[]).map(w=>{
+    const period = Number(w.period)||'';
+    const hasRate = period && !!invoiceRates[period];
+    return {
+      firstName:w.firstName||'', lastName:w.lastName||'', nationality:w.nationality||'',
+      passportNo:w.passportNo||'', period, selected: hasRate
+    };
+  });
+  document.getElementById('invWorkersBox').style.display = '';
+  renderInvoiceWorkerRows();
+}
+
+function selectAllInvoiceWorkers(state){
+  invoiceWorkingList.forEach(w=>{ if(w.period && invoiceRates[w.period]) w.selected = state; });
+  renderInvoiceWorkerRows();
+}
+
+function renderInvoiceWorkerRows(){
+  const box = document.getElementById('invWorkerRows');
+  box.innerHTML = invoiceWorkingList.map((w,i)=>{
+    const rate = w.period ? (invoiceRates[w.period]||0) : 0;
+    const hasRate = !!rate;
+    return `<div class="inv-worker-row">
+      <input type="checkbox" ${w.selected?'checked':''} ${hasRate?'':'disabled'} onchange="invRowField(${i},'selected',this.checked)">
+      <span>${esc((w.firstName+' '+w.lastName).trim())||'(ບໍ່ມີຊື່)'} / ${esc(w.nationality)||'-'} / ${esc(w.passportNo)||'-'}</span>
+      <span>${w.period ? w.period+' ເດືອນ' : '(ບໍ່ໄດ້ລະບຸ)'}</span>
+      <span>${hasRate?fmtMoney(rate)+' ກີບ':'ບໍ່ມີອັດຕາ'}</span>
+      <span>${(w.selected && hasRate) ? fmtMoney(rate)+' ກີບ' : '-'}</span>
+    </div>`;
+  }).join('') || '<div class="hint">ບໍ່ມີຄົນງານໃນບັນທຶກນີ້</div>';
+  recalcInvoiceTotal();
+}
+
+function invRowField(idx, field, value){
+  invoiceWorkingList[idx][field] = value;
+  renderInvoiceWorkerRows();
+}
+
+function recalcInvoiceTotal(){
+  let total = 0;
+  invoiceWorkingList.forEach(w=>{
+    if(w.selected && w.period && invoiceRates[w.period]) total += invoiceRates[w.period];
+  });
+  document.getElementById('invTotalBox').textContent = `ມູນຄ່າລວມ: ${fmtMoney(total)} ກີບ`;
+  return total;
+}
+
+/* ---- passport duplicate check ---- */
+async function checkPassportDuplicates(passportNos){
+  const clean = passportNos.filter(Boolean);
+  if(clean.length===0) return [];
+  const all = await getInvoices();
+  const matches = [];
+  all.forEach(inv=>{
+    if(inv.status==='cancelled') return;
+    (inv.data.items||[]).forEach(item=>{
+      (item.workers||[]).forEach(w=>{
+        if(w.passportNo && clean.includes(w.passportNo)){
+          matches.push({passportNo:w.passportNo, name:w.name, invoiceNo:inv.invoice_no});
+        }
+      });
+    });
+  });
+  return matches;
+}
+
+/* ---- generate ---- */
+async function generateInvoice(){
+  const companyName = (document.getElementById('inv_companyName').value||'').trim();
+  if(!companyName){ alert('ກະລຸນາປ້ອນ ຫຼື ເລືອກຊື່ບໍລິສັດກ່ອນ'); return; }
+  const selected = invoiceWorkingList.filter(w=>w.selected && w.period);
+  if(selected.length===0){ alert('ກະລຸນາເລືອກຄົນງານ ແລະ ກຳນົດໄລຍະເວລາຢ່າງໜ້ອຍ 1 ຄົນ'); return; }
+
+  const dupes = await checkPassportDuplicates(selected.map(w=>w.passportNo));
+  if(dupes.length){
+    const msg = 'ພົບເລກພາສປອດທີ່ເຄີຍອອກໃບຄິດໄລ່ແລ້ວ:\n' +
+      dupes.map(d=>`- ${d.name} (${d.passportNo}) — ໃບທີ ${d.invoiceNo}`).join('\n') +
+      '\n\nຕ້ອງການອອກໃບຄິດໄລ່ໃໝ່ຕໍ່ໄປບໍ?';
+    if(!confirm(msg)) return;
+  }
+
+  const groups = {};
+  selected.forEach(w=>{
+    if(!groups[w.period]) groups[w.period] = [];
+    groups[w.period].push({ name:(w.firstName+' '+w.lastName).trim(), nationality:w.nationality, passportNo:w.passportNo });
+  });
+  const items = Object.keys(groups).sort((a,b)=>a-b).map(p=>({
+    period: Number(p), rate: invoiceRates[p]||0, workers: groups[p]
+  }));
+  const total = items.reduce((sum,it)=>sum + it.rate*it.workers.length, 0);
+
+  const payload = {
+    company: {
+      name: companyName,
+      district: invoiceSourceRecord ? invoiceSourceRecord.company.district : '',
+      province: invoiceSourceRecord ? invoiceSourceRecord.company.province : 'ສະຫວັນນະເຂດ'
+    },
+    items, total
+  };
+
+  let invoiceRow;
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.rpc('form2_create_invoice', {
+        p_data: payload, p_company: companyName,
+        p_record_id: invoiceSourceRecord ? invoiceSourceRecord.id : null
+      });
+      if(error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      invoiceRow = { id:row.id, invoice_no:row.invoice_no, seq:row.seq, company_name:companyName,
+        record_id: invoiceSourceRecord?invoiceSourceRecord.id:null, data:payload, status:'active', created_at:row.created_at };
+    }catch(e){
+      console.error('create invoice failed', e);
+      alert('ອອກໃບຄິດໄລ່ຂຶ້ນ Supabase ບໍ່ສຳເລັດ: '+e.message);
+      return;
+    }
+  } else {
+    let seq = parseInt(localStorage.getItem(INV_SEQ_KEY)||'0',10) + 1;
+    localStorage.setItem(INV_SEQ_KEY, String(seq));
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth()+1).padStart(2,'0');
+    const invoiceNo = 'C'+yy+mm+String(seq).padStart(2,'0');
+    invoiceRow = { id:'inv_'+Date.now(), invoice_no:invoiceNo, seq, company_name:companyName,
+      record_id: invoiceSourceRecord?invoiceSourceRecord.id:null, data:payload, status:'active', created_at: now.toISOString() };
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(INV_LIST_KEY))||[]; }catch(e){}
+    list.unshift(invoiceRow);
+    localStorage.setItem(INV_LIST_KEY, JSON.stringify(list));
+  }
+
+  currentInvoice = invoiceRow;
+  document.getElementById('printRoot').innerHTML = docInvoice(currentInvoice);
+  document.getElementById('invPreviewBtn').style.display = '';
+  document.getElementById('invPrintBtn').style.display = '';
+  document.getElementById('invPdfBtn').style.display = '';
+  document.getElementById('invDupWarn').innerHTML = '';
+  await renderInvoiceList();
+}
+
+/* ---- document template ---- */
+function fmtInvDate(iso){
+  if(!iso) return '.......... / .......... / ..........';
+  const d = new Date(iso);
+  return `${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}/${d.getFullYear()}`;
+}
+
+function docInvoice(inv){
+  const company = inv.data.company || {};
+  const items = inv.data.items || [];
+  const rows = items.map((item,i)=>{
+    const nats = [...new Set(item.workers.map(w=>w.nationality).filter(Boolean))];
+    const natClause = nats.length===1 ? ` ສັນຊາດ${esc(nats[0])}` : '';
+    const intro = `ຄ່ານຳເຂົ້າແຮງງານຕ່າງປະເທດ${natClause} ຂອງບໍລິສັດ ${esc(inv.company_name)} ຈຳນວນ ${item.workers.length} ຄົນ, ໄລຍະ ${item.period} ເດືອນ, ດັ່ງລາຍຊື່ລຸ່ມນີ້:`;
+    return `<tr>
+      <td class="inv-num">${i+1}</td>
+      <td class="inv-desc">${intro}<br>${item.workers.map(w=>`<span class="inv-line inv-worker-name">${esc(w.name)||'-'}</span>`).join('')}</td>
+      <td class="inv-num">${item.workers.map(()=>`<span class="inv-line">1 ຄົນ</span>`).join('')}</td>
+      <td class="inv-amt">${item.workers.map(()=>`<span class="inv-line">${fmtMoney(item.rate)}</span>`).join('')}</td>
+      <td class="inv-amt">${item.workers.map(()=>`<span class="inv-line">${fmtMoney(item.rate)}</span>`).join('')}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="doc-page invoice-page">
+    <div class="visa-logo"><img src="${LOGO_DATA_URI}" alt="logo"></div>
+    ${headerBlock()}
+    <div class="doc-topline">
+      <div class="col">
+        <div>ເຂດເສດຖະກິດພິເສດ ແຂວງ${esc(company.province||'ສະຫວັນນະເຂດ')}</div>
+        <div>ຂະແໜງແຮງງານ</div>
+      </div>
+      <div class="col" style="align-items:flex-end">
+        <div class="inv-no-line">ເລກທີ ${esc(inv.invoice_no)}</div>
+        <div>${esc(company.province||'ສະຫວັນນະເຂດ')}, ວັນທີ ${fmtInvDate(inv.created_at)}</div>
+      </div>
+    </div>
+    <div class="doc-title">ໃບຄິດໄລ່</div>
+    <p style="text-align:right;margin:0 0 4px">ຫົວໜ່ວຍ:ກີບ</p>
+    <table class="inv-table">
+      <tr><th style="width:4%">ລ/ດ</th><th>ເນື້ອໃນ</th><th style="width:10%">ຈຳນວນ</th><th style="width:18%">ອັດຕາຄ່າບໍລິການຕໍ່ຄົນ</th><th style="width:18%">ມູນຄ່າລວມ</th></tr>
+      ${rows}
+      <tr class="inv-total-row"><td colspan="4" style="text-align:right">ມູນຄ່າລວມເປັນເງິນກີບ / LAK Amount</td><td class="inv-amt">${fmtMoney(inv.data.total)}</td></tr>
+    </table>
+    <div class="sign-block" style="display:flex;justify-content:space-between;text-align:center;margin-top:16mm;font-weight:700">
+      <div><u>ຫົວໜ້າຂະແໜງແຮງງານ</u></div>
+      <div><u>ຜູ້ຄິດໄລ່</u></div>
+    </div>
+  </div>`;
+}
+
+/* ---- invoice list / history ---- */
+async function getInvoices(){
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.from('form2_invoices').select('id,invoice_no,seq,company_name,record_id,data,status,created_at')
+        .eq('created_by', currentUser.id).order('created_at',{ascending:false});
+      if(error) throw error;
+      invoicesCache = data||[];
+      return invoicesCache;
+    }catch(e){ console.error('load invoices failed', e); return invoicesCache; }
+  }
+  try{ invoicesCache = JSON.parse(localStorage.getItem(INV_LIST_KEY))||[]; }catch(e){ invoicesCache = []; }
+  return invoicesCache;
+}
+
+async function renderInvoiceList(){
+  const q = (document.getElementById('invSearch').value||'').toLowerCase().trim();
+  const all = await getInvoices();
+  const list = all.filter(inv=>{
+    if(!q) return true;
+    return (inv.company_name||'').toLowerCase().includes(q) || (inv.invoice_no||'').toLowerCase().includes(q);
+  });
+  const box = document.getElementById('invoiceListBox');
+  if(list.length===0){ box.innerHTML = '<div class="rec-empty">ບໍ່ພົບໃບຄິດໄລ່</div>'; return; }
+  box.innerHTML = list.map(inv=>{
+    const cancelled = inv.status==='cancelled';
+    return `<div class="inv-list-item ${cancelled?'cancelled':''}">
+      <div style="min-width:0">
+        <div style="font-weight:700">${esc(inv.invoice_no)} <span class="inv-badge ${cancelled?'cancelled':'active'}">${cancelled?'ຍົກເລີກແລ້ວ':'ໃຊ້ງານຢູ່'}</span></div>
+        <div style="color:#666">${esc(inv.company_name)||'(ບໍ່ມີຊື່)'} · ${fmtMoney(inv.data.total)} ກີບ · ${fmtInvDate(inv.created_at)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex:0 0 auto">
+        <button class="rec-dup-btn" onclick="reprintInvoice('${esc(inv.id)}')">🖨️ ພິມຄືນ</button>
+        ${!cancelled?`<button class="rec-dup-btn" style="background:rgba(200,60,60,.15);border-color:rgba(200,60,60,.4);color:#ffb3b3" onclick="cancelInvoice('${esc(inv.id)}')">🚫 ຍົກເລີກ</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function reprintInvoice(id){
+  const all = await getInvoices();
+  const inv = all.find(x=>x.id===id);
+  if(!inv) return;
+  currentInvoice = inv;
+  document.getElementById('printRoot').innerHTML = docInvoice(inv);
+  document.getElementById('invPreviewBtn').style.display = '';
+  document.getElementById('invPrintBtn').style.display = '';
+  document.getElementById('invPdfBtn').style.display = '';
+  previewCurrentInvoice();
+}
+
+async function cancelInvoice(id){
+  if(!confirm('ຍົກເລີກໃບຄິດໄລ່ນີ້? (ເລກທີ່ຍົກເລີກຈະບໍ່ຖືກນຳມາໃຊ້ຄືນ)')) return;
+  if(sb && currentUser){
+    try{ await sb.from('form2_invoices').update({status:'cancelled'}).eq('id', id).eq('created_by', currentUser.id); }
+    catch(e){ console.error('cancel invoice failed', e); alert('ຍົກເລີກບໍ່ສຳເລັດ: '+e.message); return; }
+  } else {
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(INV_LIST_KEY))||[]; }catch(e){}
+    const i = list.findIndex(x=>x.id===id);
+    if(i>=0){ list[i].status='cancelled'; localStorage.setItem(INV_LIST_KEY, JSON.stringify(list)); }
+  }
+  await renderInvoiceList();
+}
+
+/* ---- print / preview / pdf for invoice ---- */
+function previewCurrentInvoice(){
+  if(!currentInvoice) return;
+  const html = document.getElementById('printRoot').innerHTML;
+  const scrollEl = document.getElementById('previewScroll');
+  scrollEl.innerHTML = html;
+  document.getElementById('previewTitle').textContent = `ເບິ່ງຕົວຢ່າງ — ໃບຄິດໄລ່ ${currentInvoice.invoice_no}`;
+  document.getElementById('previewOverlay').classList.add('show');
+  scrollEl.scrollTop = 0;
+}
+
+function printCurrentInvoice(){
+  if(!currentInvoice) return;
+  document.getElementById('printRoot').innerHTML = docInvoice(currentInvoice);
+  setTimeout(()=>window.print(), 150);
+}
+
+async function downloadInvoicePDF(){
+  if(!currentInvoice) return;
+  document.getElementById('printRoot').innerHTML = docInvoice(currentInvoice);
+  if(typeof html2canvas === 'undefined' || !window.jspdf){
+    alert('ບໍ່ສາມາດໂຫຼດຕົວສ້າງ PDF ໄດ້ (ຕ້ອງການອິນເຕີເນັດ) — ກະລຸນາໃຊ້ປຸ່ມ "ພິມ" ແລ້ວເລືອກ "ບັນທຶກເປັນ PDF" ແທນ.');
+    return;
+  }
+  const overlay = document.getElementById('pdfOverlay');
+  const overlayText = document.getElementById('pdfOverlayText');
+  overlay.classList.add('show');
+  try{
+    await new Promise(r=>setTimeout(r,100));
+    const { jsPDF } = window.jspdf;
+    const page = document.querySelector('#printRoot .doc-page');
+    overlayText.textContent = 'ກຳລັງສ້າງ PDF...';
+    const pdf = new jsPDF({unit:'mm', format:'a4', orientation:'portrait'});
+    const canvas = await html2canvas(page, {scale:2, backgroundColor:'#ffffff', useCORS:true});
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    pdf.addImage(imgData, 'JPEG', 0, 0, pw, ph);
+    pdf.save(`ໃບຄິດໄລ່_${currentInvoice.invoice_no}.pdf`);
+  }catch(err){
+    console.error(err);
+    alert('ເກີດຂໍ້ຜິດພາດໃນການສ້າງ PDF: '+err.message);
+  }finally{
+    overlay.classList.remove('show');
+  }
+}
+
+async function renderInvoiceTab(){
+  await loadInvoiceRates();
+  await populateInvoiceRecordSelect();
+  await renderInvoiceList();
+}
+
 /* ---------------- generate, print & PDF export ---------------- */
 function buildDocsList(d){
   const list = [];
@@ -1746,6 +2608,901 @@ async function downloadWord(){
   } finally {
     if(wbtn){ wbtn.disabled = false; wbtn.textContent = '📝 ບັນທຶກເປັນ Word'; }
   }
+}
+
+/* ================================================================ */
+/* ============ RENEWAL MODE (ຟອມຂໍຕໍ່ບັດອະນຸຍາດ) — all new, does not touch any import-mode code/data above ============ */
+/* ================================================================ */
+
+function switchMode(mode){
+  document.getElementById('modeImportWrap').style.display = mode==='import' ? '' : 'none';
+  document.getElementById('modeRenewalWrap').style.display = mode==='renewal' ? '' : 'none';
+  document.getElementById('modeBtnImport').classList.toggle('active', mode==='import');
+  document.getElementById('modeBtnRenewal').classList.toggle('active', mode==='renewal');
+  if(mode==='renewal'){
+    if(renewalWorkers.length===0){ addRenewalWorker(); } else { renderRenewalWorkers(); }
+  }
+}
+
+/* ---------------- renewal worker rows (reuses emptyWorker/esc/isPdfFile/loadImageOrPdfFile/etc from import mode) ---------------- */
+let renewalWorkers = [];
+let currentRenewalId = null;
+const RENEWAL_STORE_KEY = 'form2_renewal_records_v1';
+let renewalRecordsCache = [];
+
+function renewalWorkerRowHTML(w, idx){
+  return `
+  <div class="worker-card" data-idx="${idx}">
+    <div class="whead"><b>ຄົນງານ #${idx+1}</b><button class="rm-btn" onclick="removeRenewalWorker(${idx})">ລຶບ ✕</button></div>
+    <div class="photo-row">
+      <div class="photo-preview">${w.photo ? `<img src="${w.photo}">` : `<span>3×4</span>`}</div>
+      <div class="photo-btns">
+        <label class="photo-btn">📷 ${w.photo?'ປ່ຽນຮູບ':'ເພີ່ມຮູບ (3×4)'}
+          <input type="file" accept="image/*,application/pdf,.pdf" style="display:none" onchange="handleRenewalPhotoUpload(${idx}, this.files[0])">
+        </label>
+        ${w.photo ? `<button type="button" class="photo-rm" onclick="removeRenewalPhoto(${idx})">ລຶບຮູບ</button>` : ''}
+      </div>
+    </div>
+    <div class="scan-row">
+      <label class="photo-btn">📇 ສະແກນພາສປອດ (ອັດຕະໂນມັດຕື່ມຂໍ້ມູນ)
+        <input type="file" accept="image/*,application/pdf,.pdf" style="display:none" onchange="scanRenewalPassport(${idx}, this.files[0])">
+      </label>
+      <span class="scan-status" id="rnScanStatus_${idx}"></span>
+    </div>
+    <div class="grid g4">
+      <div class="field"><label>ຊື່</label><input type="text" data-f="firstName" list="dl_w_firstName" value="${esc(w.firstName)}"></div>
+      <div class="field"><label>ນາມສະກຸນ</label><input type="text" data-f="lastName" list="dl_w_lastName" value="${esc(w.lastName)}"></div>
+      <div class="field"><label>ເພດ</label><select data-f="sex"><option ${w.sex=='ຊາຍ'?'selected':''}>ຊາຍ</option><option ${w.sex=='ຍິງ'?'selected':''}>ຍິງ</option></select></div>
+      <div class="field"><label>ວັນເດືອນປີເກີດ</label><input type="date" data-f="dob" value="${esc(w.dob)}"></div>
+      <div class="field"><label>ປະເທດ</label><input type="text" data-f="country" list="dl_w_country" value="${esc(w.country)}"></div>
+      <div class="field"><label>ສັນຊາດ</label><input type="text" data-f="nationality" list="dl_w_nationality" value="${esc(w.nationality)}"></div>
+      <div class="field"><label>ຊາດພັນ</label><input type="text" data-f="race" list="dl_w_race" value="${esc(w.race)}"></div>
+      <div class="field"><label>ເລກໜັງສືຜ່ານແດນ</label><input type="text" data-f="passportNo" list="dl_w_passportNo" value="${esc(w.passportNo)}"></div>
+      <div class="field"><label>ວັນທີອອກໜັງສືຜ່ານແດນ</label><input type="date" data-f="passportIssueDate" value="${esc(w.passportIssueDate)}"></div>
+      <div class="field"><label>ຕຳແໜ່ງງານທີ່ຈະຕໍ່ບັດ</label><input type="text" data-f="position" list="dl_w_position" value="${esc(w.position)}"></div>
+      <div class="field"><label>ເງິນເດືອນ</label><input type="text" data-f="salary" list="dl_w_salary" value="${esc(w.salary)}"></div>
+      <div class="field"><label>ໄລຍະເວລາຕໍ່ບັດ (ເດືອນ)</label>
+        <select data-f="period">${['1','2','3','6','12'].map(v=>`<option value="${v}" ${w.period==v?'selected':''}>${v} ເດືອນ</option>`).join('')}</select>
+      </div>
+      <div class="field"><label>ແຂວງເຮັດວຽກ</label><input type="text" data-f="province" list="dl_w_province" value="${esc(w.province)}"></div>
+      <div class="field"><label>ເມືອງເຮັດວຽກ</label><input type="text" data-f="district" list="dl_w_district" value="${esc(w.district)}"></div>
+      <div class="field"><label>ບ້ານເຮັດວຽກ</label><input type="text" data-f="village" list="dl_w_village" value="${esc(w.village)}"></div>
+    </div>
+  </div>`;
+}
+
+function addRenewalWorker(){
+  if(renewalWorkers.length>=MAX_WORKERS){alert('ສູງສຸດ 8 ຄົນຕໍ່ບັນທຶກ (ຕາມແບບຟອມ)');return;}
+  renewalWorkers.push(emptyWorker());
+  renderRenewalWorkers();
+}
+function removeRenewalWorker(idx){
+  renewalWorkers.splice(idx,1);
+  renderRenewalWorkers();
+}
+
+async function handleRenewalPhotoUpload(idx, file){
+  if(!file) return;
+  let img;
+  try{ img = await loadImageOrPdfFile(file, 2); }
+  catch(e){ alert(e.message); return; }
+
+  const targetW = 300, targetH = 400;
+  const canvas = document.createElement('canvas');
+  canvas.width = targetW; canvas.height = targetH;
+  const ctx = canvas.getContext('2d');
+  const srcRatio = img.width/img.height, dstRatio = targetW/targetH;
+  let sx=0, sy=0, sw=img.width, sh=img.height;
+  if(srcRatio > dstRatio){ sw = img.height*dstRatio; sx = (img.width-sw)/2; }
+  else { sh = img.width/dstRatio; sy = (img.height-sh)/2; }
+  ctx.fillStyle = '#fff'; ctx.fillRect(0,0,targetW,targetH);
+  ctx.drawImage(img, sx, sy, sw, sh, 0, 0, targetW, targetH);
+
+  if(sb && currentUser){
+    canvas.toBlob(async (blob)=>{
+      try{
+        const path = `${currentUser.id}/renewal_${currentRenewalId||'draft'}_${idx}_${Date.now()}.jpg`;
+        const { error: upErr } = await sb.storage.from('worker-photos').upload(path, blob, {contentType:'image/jpeg', upsert:true});
+        if(upErr) throw upErr;
+        const { data } = sb.storage.from('worker-photos').getPublicUrl(path);
+        renewalWorkers[idx].photo = data.publicUrl;
+      }catch(err){
+        console.error('renewal photo upload failed, falling back to embedded image', err);
+        renewalWorkers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
+      }
+      renderRenewalWorkers();
+    }, 'image/jpeg', 0.85);
+  } else {
+    renewalWorkers[idx].photo = canvas.toDataURL('image/jpeg', 0.85);
+    renderRenewalWorkers();
+  }
+}
+
+function removeRenewalPhoto(idx){
+  renewalWorkers[idx].photo = '';
+  renderRenewalWorkers();
+}
+
+async function scanRenewalPassport(idx, file){
+  if(!file) return;
+  const statusEl = document.getElementById('rnScanStatus_'+idx);
+  if(typeof Tesseract === 'undefined'){
+    if(statusEl){ statusEl.textContent = 'ບໍ່ສາມາດໂຫຼດຕົວສະແກນໄດ້ (ຕ້ອງການອິນເຕີເນັດ)'; statusEl.className='scan-status err'; }
+    return;
+  }
+  if(!isPdfFile(file) && !file.type.startsWith('image/')){
+    if(statusEl){ statusEl.textContent = 'ຮອງຮັບສະເພາະໄຟລ໌ຮູບພາບ ຫຼື PDF ເທົ່ານັ້ນ'; statusEl.className='scan-status err'; }
+    return;
+  }
+  if(statusEl){ statusEl.textContent = 'ກຳລັງສະແກນພາສປອດ... (ອາດໃຊ້ເວລາ 10-30 ວິນາທີ)'; statusEl.className='scan-status'; }
+  try{
+    const ocrSource = isPdfFile(file) ? await renderPdfFirstPageToCanvas(file, 3) : file;
+    const { data:{ text } } = await Tesseract.recognize(ocrSource, 'eng');
+    const parsed = parsePassportText(text);
+    const freshStatusEl = document.getElementById('rnScanStatus_'+idx);
+    if(!parsed){
+      if(freshStatusEl){ freshStatusEl.textContent = '❌ ສະແກນບໍ່ອອກ — ກະລຸນາລອງຮູບທີ່ຊັດກວ່າ ຫຼື ຕື່ມຂໍ້ມູນເອງ'; freshStatusEl.className='scan-status err'; }
+      return;
+    }
+    Object.assign(renewalWorkers[idx], parsed);
+    renderRenewalWorkers();
+    const newStatusEl = document.getElementById('rnScanStatus_'+idx);
+    if(newStatusEl){ newStatusEl.textContent = '✅ ສະແກນສຳເລັດ — ກະລຸນາກວດຄືນຂໍ້ມູນທຸກຊ່ອງໃຫ້ຖືກຕ້ອງ'; newStatusEl.className='scan-status ok'; }
+  }catch(e){
+    console.error('renewal passport scan failed', e);
+    const errStatusEl = document.getElementById('rnScanStatus_'+idx);
+    if(errStatusEl){ errStatusEl.textContent = 'ເກີດຂໍ້ຜິດພາດ: '+e.message; errStatusEl.className='scan-status err'; }
+  }
+}
+
+function renderRenewalWorkers(){
+  const el = document.getElementById('renewalWorkersList');
+  if(!el) return;
+  if(renewalWorkers.length===0){
+    el.innerHTML = '<div class="hint">ຍັງບໍ່ມີຄົນງານ — ກົດ "ເພີ່ມຄົນງານ" ດ້ານລຸ່ມ</div>';
+  } else {
+    el.innerHTML = renewalWorkers.map((w,i)=>renewalWorkerRowHTML(w,i)).join('');
+  }
+  el.querySelectorAll('.worker-card').forEach(card=>{
+    const idx = +card.dataset.idx;
+    card.querySelectorAll('[data-f]').forEach(inp=>{
+      inp.addEventListener('input', ()=>{ renewalWorkers[idx][inp.dataset.f] = inp.value; });
+      inp.addEventListener('change', ()=>{
+        renewalWorkers[idx][inp.dataset.f] = inp.value;
+        if(inp.hasAttribute('list')) pushHistory('w_'+inp.dataset.f, inp.value);
+      });
+    });
+  });
+}
+
+/* ---------------- collect / fill renewal form ---------------- */
+function collectRenewalData(){
+  const g = id => document.getElementById(id).value;
+  return {
+    id: currentRenewalId || ('ren_'+Date.now()),
+    savedAt: new Date().toISOString(),
+    company:{name:g('rn_c_name'),docno:g('rn_c_docno'),date:g('rn_c_date'),province:g('rn_c_province'),
+      district:g('rn_c_district'),village:g('rn_c_village'),phone:g('rn_c_phone'),email:g('rn_c_email')},
+    guarantor:{name:g('rn_g_name'),age:g('rn_g_age'),nat:g('rn_g_nat'),position:g('rn_g_position')},
+    contract:{type:g('rn_k_type'),start:g('rn_k_start'),end:g('rn_k_end'),trial:g('rn_k_trial'),salary:g('rn_k_salary'),
+      paytype:g('rn_k_paytype'),payday:g('rn_k_payday'),insurance:g('rn_k_insurance'),hours:g('rn_k_hours'),
+      ot:g('rn_k_ot'),other:g('rn_k_other')},
+    request:{prevno:g('rn_r_prevno'),prevdate:g('rn_r_prevdate'),dept:g('rn_r_dept'),position:g('rn_r_position')},
+    poa:{name:g('rn_p_name'),idnum:g('rn_p_id'),phone:g('rn_p_phone'),village:g('rn_p_village'),
+      district:g('rn_p_district'),province:g('rn_p_province')},
+    workers: renewalWorkers
+  };
+}
+
+function fillRenewalForm(d){
+  const s = (id,v) => { const el=document.getElementById(id); if(el) el.value = v || ''; };
+  s('rn_c_name',d.company.name); s('rn_c_docno',d.company.docno); s('rn_c_date',d.company.date);
+  s('rn_c_province',d.company.province); s('rn_c_district',d.company.district); s('rn_c_village',d.company.village);
+  s('rn_c_phone',d.company.phone); s('rn_c_email',d.company.email);
+  s('rn_g_name',d.guarantor.name); s('rn_g_age',d.guarantor.age); s('rn_g_nat',d.guarantor.nat); s('rn_g_position',d.guarantor.position);
+  s('rn_k_type',d.contract.type); s('rn_k_start',d.contract.start); s('rn_k_end',d.contract.end); s('rn_k_trial',d.contract.trial);
+  s('rn_k_salary',d.contract.salary); s('rn_k_paytype',d.contract.paytype); s('rn_k_payday',d.contract.payday);
+  s('rn_k_insurance',d.contract.insurance); s('rn_k_hours',d.contract.hours); s('rn_k_ot',d.contract.ot); s('rn_k_other',d.contract.other);
+  s('rn_r_prevno',d.request.prevno); s('rn_r_prevdate',d.request.prevdate); s('rn_r_dept',d.request.dept); s('rn_r_position',d.request.position);
+  s('rn_p_name',d.poa.name); s('rn_p_id',d.poa.idnum); s('rn_p_phone',d.poa.phone);
+  s('rn_p_village',d.poa.village); s('rn_p_district',d.poa.district); s('rn_p_province',d.poa.province);
+  renewalWorkers = (d.workers||[]).map(w=>Object.assign(emptyWorker(),w));
+  renderRenewalWorkers();
+  currentRenewalId = d.id;
+}
+
+async function pushHistoryFromRenewalRecord(d){
+  for(const id of RENEWAL_SHARED_HIST_FIELDS){
+    const el = document.getElementById('rn_'+id);
+    if(el) await pushHistory(id, el.value);
+  }
+  for(const id of RENEWAL_ONLY_HIST_FIELDS){
+    const el = document.getElementById('rn_'+id);
+    if(el) await pushHistory(id, el.value);
+  }
+  for(const w of d.workers){
+    for(const f of WORKER_HIST_FIELDS) await pushHistory('w_'+f, w[f]);
+  }
+}
+
+/* ---------------- renewal record storage (separate Supabase table, does not touch form2_records) ---------------- */
+async function getRenewalRecords(){
+  if(!sb || !currentUser){
+    try{ return JSON.parse(localStorage.getItem(RENEWAL_STORE_KEY))||[]; }catch(e){ return []; }
+  }
+  try{
+    const { data, error } = await sb.from('form2_renewal_records').select('id,data').eq('created_by', currentUser.id).order('updated_at',{ascending:false});
+    if(error) throw error;
+    renewalRecordsCache = (data||[]).map(row=>row.data);
+    return renewalRecordsCache;
+  }catch(e){ console.error('load renewal records failed', e); return renewalRecordsCache; }
+}
+
+async function saveRenewalRecordToStore(d){
+  if(!sb || !currentUser){
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(RENEWAL_STORE_KEY))||[]; }catch(e){}
+    const i = list.findIndex(r=>r.id===d.id);
+    if(i>=0) list[i]=d; else list.unshift(d);
+    localStorage.setItem(RENEWAL_STORE_KEY, JSON.stringify(list));
+    return;
+  }
+  try{
+    await sb.from('form2_renewal_records').upsert({
+      id:d.id, company_name:d.company.name||'', data:d, created_by:currentUser.id, updated_at:new Date().toISOString()
+    });
+  }catch(e){ console.error('save renewal record failed', e); alert('ບັນທຶກຂໍ້ມູນຂຶ້ນຄລາວບໍ່ສຳເລັດ: '+e.message); }
+}
+
+async function deleteRenewalRecordFromStore(id){
+  if(!sb || !currentUser){
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(RENEWAL_STORE_KEY))||[]; }catch(e){}
+    list = list.filter(r=>r.id!==id);
+    localStorage.setItem(RENEWAL_STORE_KEY, JSON.stringify(list));
+    return;
+  }
+  try{ await sb.from('form2_renewal_records').delete().eq('id', id).eq('created_by', currentUser.id); }
+  catch(e){ console.error('delete renewal record failed', e); }
+}
+
+async function saveRenewalRecord(){
+  const d = collectRenewalData();
+  if(!d.company.name){ alert('ກະລຸນາປ້ອນຊື່ວິສາຫະກິດກ່ອນບັນທຶກ'); return; }
+  await pushHistoryFromRenewalRecord(d);
+  await saveRenewalRecordToStore(d);
+  currentRenewalId = d.id;
+  alert('ບັນທຶກຂໍ້ມູນການຂໍຕໍ່ບັດແລ້ວ: '+d.company.name);
+}
+
+async function deleteCurrentRenewal(){
+  if(!currentRenewalId){ newRenewalRecord(); return; }
+  if(!confirm('ລຶບບັນທຶກການຂໍຕໍ່ບັດນີ້ອອກຖາວອນ?')) return;
+  await deleteRenewalRecordFromStore(currentRenewalId);
+  newRenewalRecord();
+}
+
+function newRenewalRecord(){
+  currentRenewalId = null;
+  document.querySelectorAll('#modeRenewalWrap .card input, #modeRenewalWrap .card select, #modeRenewalWrap .card textarea').forEach(el=>{
+    if(el.type==='date'||el.type==='text'||el.type==='number'||el.tagName==='TEXTAREA') el.value='';
+  });
+  document.getElementById('rn_c_province').value='ສະຫວັນນະເຂດ';
+  document.getElementById('rn_g_nat').value='ລາວ';
+  renewalWorkers = [];
+  renderRenewalWorkers();
+}
+
+function applyRenewalDuplicate(sourceRecord){
+  const copy = JSON.parse(JSON.stringify(sourceRecord));
+  copy.id = 'ren_'+Date.now();
+  copy.savedAt = new Date().toISOString();
+  fillRenewalForm(copy);
+  currentRenewalId = null;
+  alert('ສຳເນົາແລ້ວ (ຍັງບໍ່ໄດ້ບັນທຶກ) — ແກ້ໄຂຂໍ້ມູນຄົນງານແລ້ວກົດ "ບັນທຶກຂໍ້ມູນ"');
+}
+
+function duplicateCurrentRenewalRecord(){
+  const d = collectRenewalData();
+  if(!d.company.name){ alert('ຍັງບໍ່ມີຂໍ້ມູນໃຫ້ສຳເນົາ'); return; }
+  applyRenewalDuplicate(d);
+}
+
+/* ---------------- renewal tabs ---------------- */
+function switchRenewalTab(name){
+  document.getElementById('rnTabForm').style.display = name==='form' ? '' : 'none';
+  document.getElementById('rnTabSummary').style.display = name==='summary' ? '' : 'none';
+  document.getElementById('rnTabInvoice').style.display = name==='invoice' ? '' : 'none';
+  document.getElementById('rnTabBtnForm').classList.toggle('active', name==='form');
+  document.getElementById('rnTabBtnSummary').classList.toggle('active', name==='summary');
+  document.getElementById('rnTabBtnInvoice').classList.toggle('active', name==='invoice');
+  if(name==='summary') renderRenewalSummaryTab();
+  if(name==='invoice') renderRenewalInvoiceTab();
+}
+
+async function renderRenewalSummaryTab(){
+  const qCompany = (document.getElementById('rnSumSearchCompany').value||'').toLowerCase().trim();
+  const qQuota = (document.getElementById('rnSumSearchQuota').value||'').toLowerCase().trim();
+  const all = await getRenewalRecords();
+  const filtered = all.filter(r=>{
+    const companyName = (r.company && r.company.name || '').toLowerCase();
+    const prevno = (r.request && r.request.prevno || '').toLowerCase();
+    const matchCompany = !qCompany || companyName.includes(qCompany);
+    const matchQuota = !qQuota || prevno.includes(qQuota);
+    return matchCompany && matchQuota;
+  });
+
+  let totalWorkers = 0, totalMale = 0, totalFemale = 0;
+  const companySet = new Set();
+  const workerRows = [];
+  filtered.forEach(r=>{
+    const ws = r.workers || [];
+    companySet.add(r.company.name||'');
+    ws.forEach(w=>{
+      if(w.sex==='ຊາຍ') totalMale++; else if(w.sex==='ຍິງ') totalFemale++;
+      totalWorkers++;
+      workerRows.push(`<tr onclick="loadRenewalRecordFromSummary('${r.id}')">
+        <td>${w.photo ? `<img src="${w.photo}" style="width:32px;height:40px;object-fit:cover;border-radius:3px;border:1px solid var(--line)">` : '<span style="color:#bbb;font-size:11px">ບໍ່ມີຮູບ</span>'}</td>
+        <td>${esc((w.firstName||'')+' '+(w.lastName||''))}</td>
+        <td>${esc(w.sex)}</td>
+        <td>${esc(w.nationality)}</td>
+        <td>${esc(w.passportNo)}</td>
+        <td>${fd(w.passportIssueDate)}</td>
+        <td>${esc(r.company.name)||'(ບໍ່ມີຊື່)'}</td>
+        <td>${esc((r.request&&r.request.prevno)||'')}</td>
+      </tr>`);
+    });
+  });
+
+  document.getElementById('rnSummaryTableBody').innerHTML = workerRows.join('') ||
+    `<tr><td colspan="8" style="text-align:center;color:#999;padding:20px">ບໍ່ພົບຂໍ້ມູນ</td></tr>`;
+  document.getElementById('rnSummaryStats').innerHTML = `
+    <div>ຈຳນວນບໍລິສັດ: ${companySet.size}</div>
+    <div>ຈຳນວນຄົນງານທັງໝົດ: ${totalWorkers}</div>
+    <div>ຊາຍ: ${totalMale}</div>
+    <div>ຍິງ: ${totalFemale}</div>
+  `;
+}
+
+async function loadRenewalRecordFromSummary(id){
+  const all = await getRenewalRecords();
+  const r = all.find(x=>x.id===id);
+  if(r){ fillRenewalForm(r); }
+  switchRenewalTab('form');
+}
+
+/* ---------------- renewal document templates ---------------- */
+/* docContract(d,w), docPOA(d), docList(d) and docApplication(d,w) are shared/reused as-is from import mode — */
+/* they only depend on d.company/d.guarantor/d.contract/d.poa/d.workers, whose shape is identical here. */
+function docRenewalRequest(d){
+  const male = d.workers.filter(w=>w.sex==='ຊາຍ').length;
+  const female = d.workers.filter(w=>w.sex==='ຍິງ').length;
+  const periods = [...new Set(d.workers.map(w=>w.period))].join(', ');
+  return `<div class="doc-page top-tight">
+    <div class="doc-box">ຟອມຂໍຕໍ່ບັດ</div>
+    ${headerBlock()}
+    <div class="doc-topline">
+      <div class="col">
+        <div>ບໍລິສັດ ${fill(d.company.name,220)}</div>
+        <div>ເບີໂທ ${fill(d.company.phone,220)}</div>
+        <div>ອີເມວ ${fill(d.company.email,220)}</div>
+      </div>
+      <div class="col" style="align-items:flex-end">
+        <div>ເລກທີ ${fill(d.company.docno,90)}</div>
+        <div>ແຂວງ ${fill(d.company.province,80)}, ວັນທີ ${fill(fd(d.company.date),90)}</div>
+      </div>
+    </div>
+    <div class="doc-title">ໃບສະເໜີ (ຂໍຕໍ່ບັດອະນຸຍາດເຮັດວຽກ)</div>
+    <p class="center-line"><b>ຮຽນ:</b> ${fill(d.request.dept||'ຫົວໜ້າແຜນກແຮງງານ ແຂວງສະຫວັນນະເຂດ',320)}</p>
+    <p class="center-line"><b>ເລື່ອງ:</b> ຂໍຕໍ່ບັດອະນຸຍາດເຮັດວຽກໃຫ້ແກ່ແຮງງານຕ່າງປະເທດ</p>
+    <p>- ອີງຕາມໃບອະນຸຍາດເຮັດວຽກເດີມ ສະບັບເລກທີ ${fill(d.request.prevno,220)}, ລົງວັນທີ ${fill(fd(d.request.prevdate),140)};</p>
+    <p>ຫົວໜ້າອຳນວຍການບໍລິສັດ ${fill(d.company.name,300)}</p>
+    <p>ມີຄວາມຈຳເປັນຕ້ອງການຕໍ່ບັດອະນຸຍາດເຮັດວຽກ ໃຫ້ແກ່ແຮງງານຕ່າງປະເທດ ຕຳແໜ່ງງານ ${fill(d.request.position,200)}</p>
+    <p>ຈຳນວນ ${fill(d.workers.length,60)} ຄົນ (ຊາຍ ${fill(male,40)}, ຍິງ ${fill(female,40)}), ກຳນົດ ${fill(periods,80)} ເດືອນ.</p>
+    <p>ດັ່ງນັ້ນ, ຈຶ່ງສະເໜີມາຍັງທ່ານ ເພື່ອພິຈາລະນາຕໍ່ບັດອະນຸຍາດເຮັດວຽກໃຫ້ຕາມການຄວບຄຸມ.</p>
+    <div class="sign-block" style="display:flex;justify-content:space-between;text-align:center;margin-top:16mm">
+      <div><u>ຫົວໜ້າຂະແໜງແຮງງານ</u></div>
+      <div><u>ເຊັນ ແລະ ປະທັບຕາຫົວໜ້າອຳນວຍການ</u></div>
+    </div>
+    <p class="attach-note" style="margin-top:35mm"><u>ໝາຍເຫດ:</u> ເອກະສານຄັດຕິດເພີ່ມເຕີມ</p>
+    <p class="attach-note" style="margin-left:8px">
+      1. ໃບອະນຸຍາດເຮັດວຽກເດີມ (ສຳເນົາ);<br>
+      2. ບັນຊີລາຍຊື່ຜູ້ຂໍຕໍ່ບັດ;<br>
+      3. ສັນຍາແຮງງານ;<br>
+      4. ສຳເນົາ Passport;<br>
+      5. ຮູບ 3x4 = 2 ໃບ;<br>
+      6. ໃບມອບສິດ ແລະ ສຳເນົາບັດປະຈຳໃຫ້ຜູ້ທີ່ຖືກມອບສິດ
+    </p>
+    <p class="attach-note">ຕິດຕໍ່ໄດ້: ${fill(d.company.phone,260)}</p>
+  </div>`;
+}
+
+function buildRenewalDocsList(d){
+  const list = [];
+  list.push({label:'ບັນຊີລາຍຊື່ຄົນງານ (ຂໍຕໍ່ບັດ)', html:docList(d)});
+  d.workers.forEach(w=>{ list.push({label:`ສັນຍາແຮງງານ — ${w.firstName} ${w.lastName}`.trim(), html:docContract(d,w)}); });
+  list.push({label:'ໃບສະເໜີ (ຂໍຕໍ່ບັດອະນຸຍາດ)', html:docRenewalRequest(d)});
+  list.push({label:'ໃບມອບສິດ', html:docPOA(d)});
+  d.workers.forEach(w=>{ list.push({label:`ປະຫວັດ (Application Form) — ${w.firstName} ${w.lastName}`.trim(), html:docApplication(d,w)}); });
+  return list;
+}
+
+function buildAllRenewalDocsHTML(d){
+  return buildRenewalDocsList(d).map(x=>x.html).join('');
+}
+
+async function prepareRenewalDocs(){
+  const d = collectRenewalData();
+  if(!d.company.name){ alert('ກະລຸນາປ້ອນຊື່ວິສາຫະກິດກ່ອນ'); return null; }
+  if(d.workers.length===0){ alert('ກະລຸນາເພີ່ມຄົນງານຢ່າງໜ້ອຍ 1 ຄົນ'); return null; }
+  await saveRenewalRecord();
+  document.getElementById('printRoot').innerHTML = buildAllRenewalDocsHTML(d);
+  return d;
+}
+
+async function openRenewalPreview(){
+  const d = await prepareRenewalDocs();
+  if(!d) return;
+  const html = document.getElementById('printRoot').innerHTML;
+  const scrollEl = document.getElementById('previewScroll');
+  scrollEl.innerHTML = html;
+  const pageCount = scrollEl.querySelectorAll('.doc-page').length;
+  document.getElementById('previewTitle').textContent = `ເບິ່ງຕົວຢ່າງເອກະສານຂໍຕໍ່ບັດ — ${d.company.name || ''} (${pageCount} ໜ້າ)`;
+  document.getElementById('previewOverlay').classList.add('show');
+  scrollEl.scrollTop = 0;
+}
+
+async function generateAndPrintRenewal(){
+  const d = await prepareRenewalDocs();
+  if(!d) return;
+  setTimeout(()=>window.print(), 150);
+}
+
+async function downloadRenewalPDF(){
+  const d = collectRenewalData();
+  if(!d.company.name){ alert('ກະລຸນາປ້ອນຊື່ວິສາຫະກິດກ່ອນ'); return; }
+  if(d.workers.length===0){ alert('ກະລຸນາເພີ່ມຄົນງານຢ່າງໜ້ອຍ 1 ຄົນ'); return; }
+  await saveRenewalRecord();
+  pdfPendingData = d;
+  pdfPendingDocsList = buildRenewalDocsList(d);
+  const listEl = document.getElementById('pageSelectList');
+  listEl.innerHTML = pdfPendingDocsList.map((item,i)=>`
+    <label style="display:flex;align-items:center;gap:8px;padding:6px 2px;font-size:13px;cursor:pointer;border-bottom:1px solid #f0ede3">
+      <input type="checkbox" class="page-select-chk" data-idx="${i}" checked style="width:auto">
+      ${esc(item.label)}
+    </label>`).join('');
+  document.getElementById('pageSelectOverlay').classList.add('show');
+}
+
+async function downloadRenewalWord(){
+  const d = await prepareRenewalDocs();
+  if(!d) return;
+  if(typeof htmlDocx === 'undefined'){
+    alert('ບໍ່ສາມາດໂຫຼດຕົວສ້າງ Word ໄດ້ (ຕ້ອງການອິນເຕີເນັດ) — ລອງໃໝ່ອີກຄັ້ງ ຫຼື ໃຊ້ປຸ່ມ PDF ແທນ.');
+    return;
+  }
+  const wbtn = document.getElementById('rnWordBtn');
+  if(wbtn){ wbtn.disabled = true; wbtn.textContent = 'ກຳລັງສ້າງ Word...'; }
+  try{
+    const bodyHTML = document.getElementById('printRoot').innerHTML;
+    const fullHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+      @page { size: 21cm 29.7cm; margin: 0.5in 1in 0.1in 1in; }
+      body{font-family:'PhetsarathOT','Phetsarath OT','Noto Sans Lao',sans-serif;font-size:12pt;font-weight:normal;color:#111;}
+      p{text-align:justify;margin:4px 0;line-height:1.6;font-size:12pt;font-weight:normal;}
+      p.center-line{text-align:center;}
+      .doc-hd{text-align:center;margin-bottom:10pt;}
+      .doc-hd .t1,.doc-hd .t2{font-weight:bold;font-size:12pt;}
+      .doc-title{text-align:center;font-weight:bold;text-decoration:underline;font-size:14pt;margin:14pt 0;}
+      .doc-title-row{text-align:center;margin:10pt 0;}
+      .lbl-line{font-weight:bold;text-decoration:underline;margin:10pt 0 4pt;font-size:12pt;text-align:left;}
+      .doc-topline{width:100%;margin-bottom:6pt;font-size:12pt;}
+      .doc-topline .col{text-align:right;}
+      .doc-box{border:1px solid #333;padding:1px 6px;font-weight:bold;font-size:9pt;display:inline-block;margin-bottom:6pt;}
+      .num-item{margin:6pt 0;text-align:justify;font-size:12pt;}
+      table{border-collapse:collapse;width:100%;margin-top:8pt;}
+      td,th{border:1px solid #333;padding:4px 5px;text-align:center;font-size:10pt;}
+      .fill{border-bottom:1px dotted #333;padding:0 3px;}
+      .sign-block{margin-top:40pt;text-align:right;font-size:12pt;}
+      .sign-block u{font-weight:bold;}
+      .checkbox{border:1px solid #333;width:10px;height:10px;display:inline-block;margin-right:4px;}
+      .photo-box{border:1px solid #333;width:3cm;height:4cm;float:right;text-align:center;}
+      .attach-note{text-align:left;font-size:12pt;}
+      .doc-page{page-break-after:always;}
+    </style></head><body>${bodyHTML}</body></html>`;
+    const converted = htmlDocx.asBlob(fullHtml);
+    const url = URL.createObjectURL(converted);
+    const safeName = buildExportFileName(d);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${safeName}_ຕໍ່ບັດ.docx`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  } catch(err){
+    console.error(err);
+    alert('ເກີດຂໍ້ຜິດພາດໃນການສ້າງ Word: '+err.message);
+  } finally {
+    if(wbtn){ wbtn.disabled = false; wbtn.textContent = '📝 ບັນທຶກເປັນ Word'; }
+  }
+}
+
+/* ---------------- renewal invoice (ໃບຄິດໄລ່ຄ່າຕໍ່ບັດ) — fully separate Supabase tables/sequence from the import invoice ---------------- */
+const DEFAULT_RENEWAL_INVOICE_RATES = {1:580000, 3:4950000, 6:6250000, 12:10000000};
+let renewalInvoiceRates = Object.assign({}, DEFAULT_RENEWAL_INVOICE_RATES);
+let renewalInvoiceWorkingList = [];
+let renewalInvoiceSourceRecord = null;
+let currentRenewalInvoice = null;
+let renewalInvoicesCache = [];
+const RN_INV_RATES_KEY = 'form2_renewal_invoice_rates_v1';
+const RN_INV_LIST_KEY = 'form2_renewal_invoices_v1';
+const RN_INV_SEQ_KEY = 'form2_renewal_invoice_seq_v1';
+
+async function loadRenewalInvoiceRates(){
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.from('form2_renewal_invoicing_rates').select('months,amount');
+      if(error) throw error;
+      if(data && data.length){
+        const r = {};
+        data.forEach(row=>{ r[row.months] = Number(row.amount); });
+        renewalInvoiceRates = Object.assign({}, DEFAULT_RENEWAL_INVOICE_RATES, r);
+        return;
+      }
+    }catch(e){ console.error('load renewal rates failed', e); }
+  }
+  try{
+    const local = JSON.parse(localStorage.getItem(RN_INV_RATES_KEY));
+    if(local) { renewalInvoiceRates = Object.assign({}, DEFAULT_RENEWAL_INVOICE_RATES, local); return; }
+  }catch(e){}
+  renewalInvoiceRates = Object.assign({}, DEFAULT_RENEWAL_INVOICE_RATES);
+}
+
+function toggleRenewalRateSettings(){
+  const box = document.getElementById('rnRateSettingsBox');
+  const show = box.style.display==='none';
+  box.style.display = show ? '' : 'none';
+  if(show){
+    [1,3,6,12].forEach(m=>{ document.getElementById('rnrate_'+m).value = renewalInvoiceRates[m]; });
+  }
+}
+
+async function saveRenewalRates(){
+  const next = {};
+  [1,3,6,12].forEach(m=>{ next[m] = Number(document.getElementById('rnrate_'+m).value)||0; });
+  if(sb && currentUser){
+    try{
+      for(const m of [1,3,6,12]){
+        await sb.from('form2_renewal_invoicing_rates').upsert({ months:m, amount:next[m], updated_by:currentUser.id, updated_at:new Date().toISOString() });
+      }
+    }catch(e){ console.error('save renewal rates failed', e); alert('ບັນທຶກອັດຕາຂຶ້ນ Supabase ບໍ່ສຳເລັດ: '+e.message); }
+  } else {
+    localStorage.setItem(RN_INV_RATES_KEY, JSON.stringify(next));
+  }
+  renewalInvoiceRates = next;
+  alert('ບັນທຶກອັດຕາແລ້ວ — ມີຜົນສະເພາະໃບຄິດໄລ່ຄ່າຕໍ່ບັດທີ່ອອກໃໝ່ເທົ່ານັ້ນ');
+  toggleRenewalRateSettings();
+}
+
+async function populateRenewalInvoiceRecordSelect(){
+  const sel = document.getElementById('rninv_recordSelect');
+  const all = await getRenewalRecords();
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">-- ເລືອກບັນທຶກ --</option>' + all.map(r=>{
+    const n = (r.workers||[]).length;
+    const dateStr = r.savedAt ? fmtDMY(new Date(r.savedAt)) : '';
+    const label = `${r.company.name||'(ບໍ່ມີຊື່)'} — ${n} ຄົນ — ${dateStr}`;
+    return `<option value="${esc(r.id)}">${esc(label)}</option>`;
+  }).join('');
+  sel.value = cur;
+}
+
+async function onRenewalInvoiceRecordSelect(){
+  const id = document.getElementById('rninv_recordSelect').value;
+  currentRenewalInvoice = null;
+  document.getElementById('rnInvPreviewBtn').style.display = 'none';
+  document.getElementById('rnInvPrintBtn').style.display = 'none';
+  document.getElementById('rnInvPdfBtn').style.display = 'none';
+  document.getElementById('rnInvDupWarn').innerHTML = '';
+  if(!id){ renewalInvoiceSourceRecord = null; renewalInvoiceWorkingList = []; document.getElementById('rnInvWorkersBox').style.display='none'; return; }
+  const all = await getRenewalRecords();
+  const r = all.find(x=>x.id===id);
+  if(!r) return;
+  renewalInvoiceSourceRecord = r;
+  document.getElementById('rninv_companyName').value = r.company.name||'';
+  renewalInvoiceWorkingList = (r.workers||[]).map(w=>{
+    const period = Number(w.period)||'';
+    const hasRate = period && !!renewalInvoiceRates[period];
+    return {
+      firstName:w.firstName||'', lastName:w.lastName||'', nationality:w.nationality||'',
+      passportNo:w.passportNo||'', period, selected: hasRate
+    };
+  });
+  document.getElementById('rnInvWorkersBox').style.display = '';
+  renderRenewalInvoiceWorkerRows();
+}
+
+function selectAllRenewalInvoiceWorkers(state){
+  renewalInvoiceWorkingList.forEach(w=>{ if(w.period && renewalInvoiceRates[w.period]) w.selected = state; });
+  renderRenewalInvoiceWorkerRows();
+}
+
+function renderRenewalInvoiceWorkerRows(){
+  const box = document.getElementById('rnInvWorkerRows');
+  box.innerHTML = renewalInvoiceWorkingList.map((w,i)=>{
+    const rate = w.period ? (renewalInvoiceRates[w.period]||0) : 0;
+    const hasRate = !!rate;
+    return `<div class="inv-worker-row">
+      <input type="checkbox" ${w.selected?'checked':''} ${hasRate?'':'disabled'} onchange="rnInvRowField(${i},'selected',this.checked)">
+      <span>${esc((w.firstName+' '+w.lastName).trim())||'(ບໍ່ມີຊື່)'} / ${esc(w.nationality)||'-'} / ${esc(w.passportNo)||'-'}</span>
+      <span>${w.period ? w.period+' ເດືອນ' : '(ບໍ່ໄດ້ລະບຸ)'}</span>
+      <span>${hasRate?fmtMoney(rate)+' ກີບ':'ບໍ່ມີອັດຕາ'}</span>
+      <span>${(w.selected && hasRate) ? fmtMoney(rate)+' ກີບ' : '-'}</span>
+    </div>`;
+  }).join('') || '<div class="hint">ບໍ່ມີຄົນງານໃນບັນທຶກນີ້</div>';
+  recalcRenewalInvoiceTotal();
+}
+
+function rnInvRowField(idx, field, value){
+  renewalInvoiceWorkingList[idx][field] = value;
+  renderRenewalInvoiceWorkerRows();
+}
+
+function recalcRenewalInvoiceTotal(){
+  let total = 0;
+  renewalInvoiceWorkingList.forEach(w=>{
+    if(w.selected && w.period && renewalInvoiceRates[w.period]) total += renewalInvoiceRates[w.period];
+  });
+  document.getElementById('rnInvTotalBox').textContent = `ມູນຄ່າລວມ: ${fmtMoney(total)} ກີບ`;
+  return total;
+}
+
+async function checkRenewalPassportDuplicates(passportNos){
+  const clean = passportNos.filter(Boolean);
+  if(clean.length===0) return [];
+  const all = await getRenewalInvoices();
+  const matches = [];
+  all.forEach(inv=>{
+    if(inv.status==='cancelled') return;
+    (inv.data.items||[]).forEach(item=>{
+      (item.workers||[]).forEach(w=>{
+        if(w.passportNo && clean.includes(w.passportNo)){
+          matches.push({passportNo:w.passportNo, name:w.name, invoiceNo:inv.invoice_no});
+        }
+      });
+    });
+  });
+  return matches;
+}
+
+async function generateRenewalInvoice(){
+  const companyName = (document.getElementById('rninv_companyName').value||'').trim();
+  if(!companyName){ alert('ກະລຸນາປ້ອນ ຫຼື ເລືອກຊື່ບໍລິສັດກ່ອນ'); return; }
+  const selected = renewalInvoiceWorkingList.filter(w=>w.selected && w.period);
+  if(selected.length===0){ alert('ກະລຸນາເລືອກຄົນງານ ແລະ ກຳນົດໄລຍະເວລາຢ່າງໜ້ອຍ 1 ຄົນ'); return; }
+
+  const dupes = await checkRenewalPassportDuplicates(selected.map(w=>w.passportNo));
+  if(dupes.length){
+    const msg = 'ພົບເລກພາສປອດທີ່ເຄີຍອອກໃບຄິດໄລ່ຄ່າຕໍ່ບັດແລ້ວ:\n' +
+      dupes.map(d=>`- ${d.name} (${d.passportNo}) — ໃບທີ ${d.invoiceNo}`).join('\n') +
+      '\n\nຕ້ອງການອອກໃບຄິດໄລ່ໃໝ່ຕໍ່ໄປບໍ?';
+    if(!confirm(msg)) return;
+  }
+
+  const groups = {};
+  selected.forEach(w=>{
+    if(!groups[w.period]) groups[w.period] = [];
+    groups[w.period].push({ name:(w.firstName+' '+w.lastName).trim(), nationality:w.nationality, passportNo:w.passportNo });
+  });
+  const items = Object.keys(groups).sort((a,b)=>a-b).map(p=>({
+    period: Number(p), rate: renewalInvoiceRates[p]||0, workers: groups[p]
+  }));
+  const total = items.reduce((sum,it)=>sum + it.rate*it.workers.length, 0);
+
+  const payload = {
+    company: {
+      name: companyName,
+      district: renewalInvoiceSourceRecord ? renewalInvoiceSourceRecord.company.district : '',
+      province: renewalInvoiceSourceRecord ? renewalInvoiceSourceRecord.company.province : 'ສະຫວັນນະເຂດ'
+    },
+    items, total
+  };
+
+  let invoiceRow;
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.rpc('form2_create_renewal_invoice', {
+        p_data: payload, p_company: companyName,
+        p_record_id: renewalInvoiceSourceRecord ? renewalInvoiceSourceRecord.id : null
+      });
+      if(error) throw error;
+      const row = Array.isArray(data) ? data[0] : data;
+      invoiceRow = { id:row.id, invoice_no:row.invoice_no, seq:row.seq, company_name:companyName,
+        record_id: renewalInvoiceSourceRecord?renewalInvoiceSourceRecord.id:null, data:payload, status:'active', created_at:row.created_at };
+    }catch(e){
+      console.error('create renewal invoice failed', e);
+      alert('ອອກໃບຄິດໄລ່ຂຶ້ນ Supabase ບໍ່ສຳເລັດ: '+e.message);
+      return;
+    }
+  } else {
+    let seq = parseInt(localStorage.getItem(RN_INV_SEQ_KEY)||'0',10) + 1;
+    localStorage.setItem(RN_INV_SEQ_KEY, String(seq));
+    const now = new Date();
+    const yy = String(now.getFullYear()).slice(-2);
+    const mm = String(now.getMonth()+1).padStart(2,'0');
+    const invoiceNo = 'D'+yy+mm+String(seq).padStart(2,'0');
+    invoiceRow = { id:'rinv_'+Date.now(), invoice_no:invoiceNo, seq, company_name:companyName,
+      record_id: renewalInvoiceSourceRecord?renewalInvoiceSourceRecord.id:null, data:payload, status:'active', created_at: now.toISOString() };
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(RN_INV_LIST_KEY))||[]; }catch(e){}
+    list.unshift(invoiceRow);
+    localStorage.setItem(RN_INV_LIST_KEY, JSON.stringify(list));
+  }
+
+  currentRenewalInvoice = invoiceRow;
+  document.getElementById('printRoot').innerHTML = docRenewalInvoice(currentRenewalInvoice);
+  document.getElementById('rnInvPreviewBtn').style.display = '';
+  document.getElementById('rnInvPrintBtn').style.display = '';
+  document.getElementById('rnInvPdfBtn').style.display = '';
+  document.getElementById('rnInvDupWarn').innerHTML = '';
+  await renderRenewalInvoiceList();
+}
+
+function docRenewalInvoice(inv){
+  const company = inv.data.company || {};
+  const items = inv.data.items || [];
+  const rows = items.map((item,i)=>{
+    const nats = [...new Set(item.workers.map(w=>w.nationality).filter(Boolean))];
+    const natClause = nats.length===1 ? ` ສັນຊາດ${esc(nats[0])}` : '';
+    const intro = `ຄ່າບໍລິການຕໍ່ບັດອະນຸຍາດເຮັດວຽກ${natClause} ຂອງບໍລິສັດ ${esc(inv.company_name)} ຈຳນວນ ${item.workers.length} ຄົນ, ໄລຍະ ${item.period} ເດືອນ, ດັ່ງລາຍຊື່ລຸ່ມນີ້:`;
+    return `<tr>
+      <td class="inv-num">${i+1}</td>
+      <td class="inv-desc">${intro}<br>${item.workers.map(w=>`<span class="inv-line inv-worker-name">${esc(w.name)||'-'}</span>`).join('')}</td>
+      <td class="inv-num">${item.workers.map(()=>`<span class="inv-line">1 ຄົນ</span>`).join('')}</td>
+      <td class="inv-amt">${item.workers.map(()=>`<span class="inv-line">${fmtMoney(item.rate)}</span>`).join('')}</td>
+      <td class="inv-amt">${item.workers.map(()=>`<span class="inv-line">${fmtMoney(item.rate)}</span>`).join('')}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="doc-page invoice-page">
+    <div class="visa-logo"><img src="${LOGO_DATA_URI}" alt="logo"></div>
+    ${headerBlock()}
+    <div class="doc-topline">
+      <div class="col">
+        <div>ເຂດເສດຖະກິດພິເສດ ແຂວງ${esc(company.province||'ສະຫວັນນະເຂດ')}</div>
+        <div>ຂະແໜງແຮງງານ</div>
+      </div>
+      <div class="col" style="align-items:flex-end">
+        <div class="inv-no-line">ເລກທີ ${esc(inv.invoice_no)}</div>
+        <div>${esc(company.province||'ສະຫວັນນະເຂດ')}, ວັນທີ ${fmtInvDate(inv.created_at)}</div>
+      </div>
+    </div>
+    <div class="doc-title">ໃບຄິດໄລ່ (ຄ່າຕໍ່ບັດອະນຸຍາດ)</div>
+    <p style="text-align:right;margin:0 0 4px">ຫົວໜ່ວຍ:ກີບ</p>
+    <table class="inv-table">
+      <tr><th style="width:4%">ລ/ດ</th><th>ເນື້ອໃນ</th><th style="width:10%">ຈຳນວນ</th><th style="width:18%">ອັດຕາຄ່າບໍລິການຕໍ່ຄົນ</th><th style="width:18%">ມູນຄ່າລວມ</th></tr>
+      ${rows}
+      <tr class="inv-total-row"><td colspan="4" style="text-align:right">ມູນຄ່າລວມເປັນເງິນກີບ / LAK Amount</td><td class="inv-amt">${fmtMoney(inv.data.total)}</td></tr>
+    </table>
+    <div class="sign-block" style="display:flex;justify-content:space-between;text-align:center;margin-top:16mm;font-weight:700">
+      <div><u>ຫົວໜ້າຂະແໜງແຮງງານ</u></div>
+      <div><u>ຜູ້ຄິດໄລ່</u></div>
+    </div>
+  </div>`;
+}
+
+async function getRenewalInvoices(){
+  if(sb && currentUser){
+    try{
+      const { data, error } = await sb.from('form2_renewal_invoices').select('id,invoice_no,seq,company_name,record_id,data,status,created_at')
+        .eq('created_by', currentUser.id).order('created_at',{ascending:false});
+      if(error) throw error;
+      renewalInvoicesCache = data||[];
+      return renewalInvoicesCache;
+    }catch(e){ console.error('load renewal invoices failed', e); return renewalInvoicesCache; }
+  }
+  try{ renewalInvoicesCache = JSON.parse(localStorage.getItem(RN_INV_LIST_KEY))||[]; }catch(e){ renewalInvoicesCache = []; }
+  return renewalInvoicesCache;
+}
+
+async function renderRenewalInvoiceList(){
+  const q = (document.getElementById('rnInvSearch').value||'').toLowerCase().trim();
+  const all = await getRenewalInvoices();
+  const list = all.filter(inv=>{
+    if(!q) return true;
+    return (inv.company_name||'').toLowerCase().includes(q) || (inv.invoice_no||'').toLowerCase().includes(q);
+  });
+  const box = document.getElementById('rnInvoiceListBox');
+  if(list.length===0){ box.innerHTML = '<div class="rec-empty">ບໍ່ພົບໃບຄິດໄລ່</div>'; return; }
+  box.innerHTML = list.map(inv=>{
+    const cancelled = inv.status==='cancelled';
+    return `<div class="inv-list-item ${cancelled?'cancelled':''}">
+      <div style="min-width:0">
+        <div style="font-weight:700">${esc(inv.invoice_no)} <span class="inv-badge ${cancelled?'cancelled':'active'}">${cancelled?'ຍົກເລີກແລ້ວ':'ໃຊ້ງານຢູ່'}</span></div>
+        <div style="color:#666">${esc(inv.company_name)||'(ບໍ່ມີຊື່)'} · ${fmtMoney(inv.data.total)} ກີບ · ${fmtInvDate(inv.created_at)}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex:0 0 auto">
+        <button class="rec-dup-btn" onclick="reprintRenewalInvoice('${esc(inv.id)}')">🖨️ ພິມຄືນ</button>
+        ${!cancelled?`<button class="rec-dup-btn" style="background:rgba(200,60,60,.15);border-color:rgba(200,60,60,.4);color:#ffb3b3" onclick="cancelRenewalInvoice('${esc(inv.id)}')">🚫 ຍົກເລີກ</button>`:''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function reprintRenewalInvoice(id){
+  const all = await getRenewalInvoices();
+  const inv = all.find(x=>x.id===id);
+  if(!inv) return;
+  currentRenewalInvoice = inv;
+  document.getElementById('printRoot').innerHTML = docRenewalInvoice(inv);
+  document.getElementById('rnInvPreviewBtn').style.display = '';
+  document.getElementById('rnInvPrintBtn').style.display = '';
+  document.getElementById('rnInvPdfBtn').style.display = '';
+  previewCurrentRenewalInvoice();
+}
+
+async function cancelRenewalInvoice(id){
+  if(!confirm('ຍົກເລີກໃບຄິດໄລ່ນີ້? (ເລກທີ່ຍົກເລີກຈະບໍ່ຖືກນຳມາໃຊ້ຄືນ)')) return;
+  if(sb && currentUser){
+    try{ await sb.from('form2_renewal_invoices').update({status:'cancelled'}).eq('id', id).eq('created_by', currentUser.id); }
+    catch(e){ console.error('cancel renewal invoice failed', e); alert('ຍົກເລີກບໍ່ສຳເລັດ: '+e.message); return; }
+  } else {
+    let list = [];
+    try{ list = JSON.parse(localStorage.getItem(RN_INV_LIST_KEY))||[]; }catch(e){}
+    const i = list.findIndex(x=>x.id===id);
+    if(i>=0){ list[i].status='cancelled'; localStorage.setItem(RN_INV_LIST_KEY, JSON.stringify(list)); }
+  }
+  await renderRenewalInvoiceList();
+}
+
+function previewCurrentRenewalInvoice(){
+  if(!currentRenewalInvoice) return;
+  const html = document.getElementById('printRoot').innerHTML;
+  const scrollEl = document.getElementById('previewScroll');
+  scrollEl.innerHTML = html;
+  document.getElementById('previewTitle').textContent = `ເບິ່ງຕົວຢ່າງ — ໃບຄິດໄລ່ຄ່າຕໍ່ບັດ ${currentRenewalInvoice.invoice_no}`;
+  document.getElementById('previewOverlay').classList.add('show');
+  scrollEl.scrollTop = 0;
+}
+
+function printCurrentRenewalInvoice(){
+  if(!currentRenewalInvoice) return;
+  document.getElementById('printRoot').innerHTML = docRenewalInvoice(currentRenewalInvoice);
+  setTimeout(()=>window.print(), 150);
+}
+
+async function downloadRenewalInvoicePDF(){
+  if(!currentRenewalInvoice) return;
+  document.getElementById('printRoot').innerHTML = docRenewalInvoice(currentRenewalInvoice);
+  if(typeof html2canvas === 'undefined' || !window.jspdf){
+    alert('ບໍ່ສາມາດໂຫຼດຕົວສ້າງ PDF ໄດ້ (ຕ້ອງການອິນເຕີເນັດ) — ກະລຸນາໃຊ້ປຸ່ມ "ພິມ" ແລ້ວເລືອກ "ບັນທຶກເປັນ PDF" ແທນ.');
+    return;
+  }
+  const overlay = document.getElementById('pdfOverlay');
+  const overlayText = document.getElementById('pdfOverlayText');
+  overlay.classList.add('show');
+  try{
+    await new Promise(r=>setTimeout(r,100));
+    const { jsPDF } = window.jspdf;
+    const page = document.querySelector('#printRoot .doc-page');
+    overlayText.textContent = 'ກຳລັງສ້າງ PDF...';
+    const pdf = new jsPDF({unit:'mm', format:'a4', orientation:'portrait'});
+    const canvas = await html2canvas(page, {scale:2, backgroundColor:'#ffffff', useCORS:true});
+    const imgData = canvas.toDataURL('image/jpeg', 0.92);
+    const pw = pdf.internal.pageSize.getWidth(), ph = pdf.internal.pageSize.getHeight();
+    pdf.addImage(imgData, 'JPEG', 0, 0, pw, ph);
+    pdf.save(`ໃບຄິດໄລ່ຄ່າຕໍ່ບັດ_${currentRenewalInvoice.invoice_no}.pdf`);
+  }catch(err){
+    console.error(err);
+    alert('ເກີດຂໍ້ຜິດພາດໃນການສ້າງ PDF: '+err.message);
+  }finally{
+    overlay.classList.remove('show');
+  }
+}
+
+async function renderRenewalInvoiceTab(){
+  await loadRenewalInvoiceRates();
+  await populateRenewalInvoiceRecordSelect();
+  await renderRenewalInvoiceList();
 }
 
 /* ---------------- init ---------------- */
