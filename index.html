@@ -1173,6 +1173,47 @@ async function loadImageOrPdfFile(file, pdfScale){
   return loadImageFromFile(file);
 }
 
+// A full passport-page photo usually has the MRZ (the two machine-readable
+// lines) only in roughly the bottom third, with busy security patterns,
+// holograms and the photo elsewhere on the page that confuse OCR. Cropping
+// to that band and upscaling it noticeably improves Tesseract's accuracy.
+function cropToMrzBand(source){
+  const w = source.naturalWidth || source.width;
+  const h = source.naturalHeight || source.height;
+  const bandH = Math.round(h*0.32);
+  const bandY = h - bandH;
+  const scale = 2.2;
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(w*scale);
+  canvas.height = Math.round(bandH*scale);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(source, 0, bandY, w, bandH, 0, 0, canvas.width, canvas.height);
+
+  // Grayscale + contrast stretch: the MRZ band is often printed on a tinted/
+  // patterned security background, which lowers OCR confidence on plain color
+  // input. Converting to high-contrast black-on-white text first helps a lot.
+  const imgData = ctx.getImageData(0,0,canvas.width,canvas.height);
+  const px = imgData.data;
+  let min=255, max=0;
+  for(let i=0;i<px.length;i+=4){
+    const gray = 0.299*px[i] + 0.587*px[i+1] + 0.114*px[i+2];
+    px[i]=px[i+1]=px[i+2]=gray;
+    if(gray<min) min=gray;
+    if(gray>max) max=gray;
+  }
+  const range = Math.max(max-min, 1);
+  for(let i=0;i<px.length;i+=4){
+    let v = (px[i]-min) * (255/range);
+    v = Math.max(0, Math.min(255, (v-128)*1.35+128)); // extra contrast boost
+    px[i]=px[i+1]=px[i+2]=v;
+  }
+  ctx.putImageData(imgData,0,0);
+  return canvas;
+}
+
 async function handlePhotoUpload(idx, file){
   if(!file) return;
   let img;
@@ -1277,6 +1318,23 @@ function parsePassportText(rawText){
   return { firstName:given, lastName:surname, sex, dob, nationality, country:nationality, passportNo, passportIssueDate };
 }
 
+// Shared OCR routine used by both the import-mode and renewal-mode passport
+// scanners. Tries the cropped bottom MRZ band first (fast, and avoids busy
+// photo-page backgrounds/holograms confusing Tesseract); if that doesn't
+// parse, falls back to OCR-ing the whole original image/page once more.
+async function runPassportOcr(file){
+  const isPdf = isPdfFile(file);
+  const rawSource = isPdf ? await renderPdfFirstPageToCanvas(file, 3) : await loadImageFromFile(file);
+  const bandSource = isPdf ? rawSource : cropToMrzBand(rawSource);
+  const first = await Tesseract.recognize(bandSource, 'eng');
+  let parsed = parsePassportText(first.data.text);
+  if(!parsed){
+    const full = await Tesseract.recognize(rawSource, 'eng');
+    parsed = parsePassportText(full.data.text);
+  }
+  return parsed;
+}
+
 async function scanPassport(idx, file){
   if(!file) return;
   const statusEl = document.getElementById('scanStatus_'+idx);
@@ -1290,10 +1348,7 @@ async function scanPassport(idx, file){
   }
   if(statusEl){ statusEl.textContent = 'ກຳລັງສະແກນພາສປອດ... (ອາດໃຊ້ເວລາ 10-30 ວິນາທີ)'; statusEl.className='scan-status'; }
   try{
-    // PDF -> render page 1 to a canvas (at higher scale for small MRZ text); Tesseract accepts a canvas directly
-    const ocrSource = isPdfFile(file) ? await renderPdfFirstPageToCanvas(file, 3) : file;
-    const { data:{ text } } = await Tesseract.recognize(ocrSource, 'eng');
-    const parsed = parsePassportText(text);
+    const parsed = await runPassportOcr(file);
     const freshStatusEl = document.getElementById('scanStatus_'+idx); // DOM may not have re-rendered, same element
     if(!parsed){
       if(freshStatusEl){ freshStatusEl.textContent = '❌ ສະແກນບໍ່ອອກ — ກະລຸນາລອງຮູບທີ່ຊັດກວ່າ ຫຼື ຕື່ມຂໍ້ມູນເອງ'; freshStatusEl.className='scan-status err'; }
@@ -2740,9 +2795,7 @@ async function scanRenewalPassport(idx, file){
   }
   if(statusEl){ statusEl.textContent = 'ກຳລັງສະແກນພາສປອດ... (ອາດໃຊ້ເວລາ 10-30 ວິນາທີ)'; statusEl.className='scan-status'; }
   try{
-    const ocrSource = isPdfFile(file) ? await renderPdfFirstPageToCanvas(file, 3) : file;
-    const { data:{ text } } = await Tesseract.recognize(ocrSource, 'eng');
-    const parsed = parsePassportText(text);
+    const parsed = await runPassportOcr(file);
     const freshStatusEl = document.getElementById('rnScanStatus_'+idx);
     if(!parsed){
       if(freshStatusEl){ freshStatusEl.textContent = '❌ ສະແກນບໍ່ອອກ — ກະລຸນາລອງຮູບທີ່ຊັດກວ່າ ຫຼື ຕື່ມຂໍ້ມູນເອງ'; freshStatusEl.className='scan-status err'; }
