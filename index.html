@@ -1992,10 +1992,11 @@ function docStayPermit(d){
   const rows = d.workers.map((w,i)=>`<tr>
       <td>${i+1}</td>
       <td>${esc(w.firstName+' '+w.lastName)}</td>
-      <td>${fd(w.dob)}</td>
       <td>${esc(w.nationality)}</td>
+      <td>${fd(w.dob)}</td>
       <td>${esc(w.passportNo)}</td>
       <td>${esc(w.position)}</td>
+      <td>${esc(w.province)}</td>
     </tr>`).join('');
   return `<div class="doc-page visa-page">
     <div class="visa-logo"><img src="${LOGO_DATA_URI}" alt="logo"></div>
@@ -2005,25 +2006,28 @@ function docStayPermit(d){
       <div>ເລກທີ ${pv(d.company.docno)}</div>
     </div>
     <div class="doc-topline">
-      <div>ເມືອງ ${pv(d.company.district)}, ແຂວງ ${pv(d.company.province)}</div>
+      <div>ບ້ານ ${pv(d.company.village)} ເມືອງ ${pv(d.company.district)} ແຂວງ ${pv(d.company.province)}</div>
       <div>${pv(d.company.province)}, ວັນທີ ${pv(fd(d.company.date))}</div>
     </div>
+    <div class="doc-topline">
+      <div>ໂທ ${pv(d.company.phone)}</div>
+      <div></div>
+    </div>
     <div class="doc-title">ໜັງສືສະເໜີ</div>
-    <p class="indent-tab2">ຮຽນ: ທ່ານຫົວໜ້າກົມຕໍາຫຼວດຄຸ້ມຄອງຄົນຕ່າງປະເທດ, ກະຊວງປ້ອງກັນຄວາມສະຫງົບ.<br>
-    ເລື່ອງ: ຂໍອອກບັດອະນຸຍາດພັກເຊົາໃຫ້ແກ່ ວິຊາການຕ່າງປະເທດ.</p>
-    <p class="indent-tab">- ອີງຕາມ ໃບອະນຸຍາດລົງທຶນ ສະບັບເລກທີ ${pv(d.visa.investno)}, ລົງວັນທີ ${pv(fd(d.visa.investdate))};</p>
-    <p class="indent-tab">- ອີງຕາມ ໃບທະບຽນວິສາຫະກິດ ສະບັບເລກທີ ${pv(d.visa.bizregno)}, ລົງວັນທີ ${pv(fd(d.visa.bizregdate))}.</p>
-    <p class="firstline-indent">ຂ້າພະເຈົ້າ ອຳນວຍການ ບໍລິສັດ ${pv(d.company.name)} ມີຈຸດປະສົງຂໍອະນຸຍາດອອກບັດພັກເຊົາໃຫ້ແກ່ ວິຊາການ ຕ່າງປະເທດ ກໍານົດ ${pv(periods)} ເດືອນ, ຈໍານວນ ${pv(d.workers.length)} ຄົນ, ລາຍລະອຽດດັ່ງລຸ່ມນີ້:</p>
+    <p class="indent-tab2">ທຸລະ: ຂໍອະນຸຍາດອອກບັດພັກເຊົາໃຫ້ແກ່ວິຊາການຕ່າງປະເທດ.<br>
+    ເລື່ອງ: ຂໍອະນຸຍາດອອກບັດພັກເຊົາໃຫ້ແກ່ວິຊາການ, ກຳນົດ ${pv(periods)} ເດືອນ.</p>
+    <p class="indent-tab">- ອີງຕາມ ຂໍ້ຕົກລົງວ່າດ້ວຍການອະນຸຍາດໃຫ້ຜູ້ອອກແຮງງານຕ່າງປະເທດ ເຂົ້າມາເຮັດວຽກຢູ່ ສປປ ລາວ ສະບັບເລກທີ 0600/ຣສສ, ລົງວັນທີ 23 ກຸມພາ 2021;</p>
+    <p class="indent-tab">- ອີງຕາມ ໃບທະບຽນວິສາຫະກິດ ສະບັບເລກທີ ${pv(d.visa.bizregno)}, ລົງວັນທີ ${pv(fd(d.visa.bizregdate))};</p>
+    <p class="indent-tab">- ອີງຕາມ ໃບຢັ້ງຢືນການມອບພັນທະອາກອນ ສະບັບເລກທີ ${pv(d.visa.taxno)}, ລົງວັນທີ ${pv(fd(d.visa.taxdate))};</p>
+    <p class="indent-tab">- ອີງຕາມ ໃບອະນຸຍາດນຳໃຊ້ແຮງງານຕ່າງປະເທດ ເລກທີ ${pv(d.visa.importno)}, ລົງວັນທີ ${pv(fd(d.visa.importdate))}.</p>
+    <p class="firstline-indent">ຂ້າພະເຈົ້າໃນນາມອຳນວຍການ ບໍລິສັດ ${pv(d.company.name)} ຂໍອະນຸຍາດໃຫ້ແຮງງານຕ່າງປະເທດ ຈຳນວນ ${pv(d.workers.length)} ຄົນ, ດັ່ງລາຍຊື່ຕໍ່ໄປນີ້:</p>
     <table class="wtab visa-table">
-      <tr><th>ລ/ດ</th><th>ຊື່ ແລະ ນາມສະກຸນ</th><th>ວັນເດືອນປີເກີດ</th><th>ສັນຊາດ</th><th>ໜັງສືຜ່ານແດນເລກທີ</th><th>ຕຳແໜ່ງ</th></tr>
+      <tr><th>ລ/ດ</th><th>ຊື່ ແລະ ນາມສະກຸນ</th><th>ສັນຊາດ</th><th>ວັນເດືອນປີເກີດ</th><th>ໜັງສືຜ່ານແດນເລກທີ</th><th>ຕຳແໜ່ງ</th><th>ບ່ອນປະຈຳການ</th></tr>
       ${rows}
     </table>
-    <p class="firstline-indent" style="margin-top:6px">ພາຍຫຼັງເຈົ້າໜ້າທີ່ ອະນຸຍາດອອກ ແລະ ຕໍ່ບັດພັກເຊົາໃຫ້ແລ້ວ ທາງບໍລິສັດຈະເປັນຜູ້ຄຸ້ມຄອງ ແລະ ນຳໃຊ້ແຮງງານວິຊາການດັ່ງກ່າວໃຫ້ຖືກຕ້ອງຕາມເປົ້າໜາຍທີ່ໄດ້ຮັບອະນຸຍາດ ຖ້າຫາກວ່າມີການກະທຳຜິດເຄື່ອນໄຫວຜິດຕໍ່ລະບຽບກົດໝາຍ ຫຼື ເຮັດວຽກບໍ່ຖືກເປົ້າໝາຍທີ່ກຳນົດໃຫ້, ທາງບໍລິສັດຈະຮັບຜິດຊອບທຸກປະການຕໍ່ກົດໝາຍ. ຫຼັງຈາກໝົດສັນຍາກັບທາງບໍລິສັດແລ້ວທາງບໍລິສັດຈະບໍ່ສົ່ງບັດຄືນໃຫ້ຕຳຫຼວດຄຸ້ມຄອງຄົນຕ່າງປະເທດ.</p>
-    <p style="text-align:right;margin-top:6px">ແຂວງ ສະຫວັນນະເຂດ, ວັນທີ ${pv('')}</p>
-    <div class="sign-block" style="display:flex;justify-content:space-between;text-align:center;margin-top:17pt;font-weight:bold;font-size:12pt">
-      <div>ຫົວໜ້າກົມຕໍາຫຼວດຄຸ້ມຄອງຄົນຕ່າງປະເທດ</div>
-      <div>ພະແນກອອກທະບຽນ ແລະ<br>ອອກບັດອະນຸຍາດພັກເຊົາ</div>
-      <div>ຜູ້ອຳນວຍການ</div>
+    <p class="firstline-indent" style="margin-top:6px">ພາຍຫຼັງທີ່ເຈົ້າໜ້າທີ່ອະນຸຍາດໃຫ້ເຂົ້າມາ ສປປ ລາວ ທາງບໍລິສັດຈະເປັນຜູ້ຮັບຜິດຊອບ ແລະ ນຳໃຊ້ແຮງງານດັ່ງກ່າວ ໃຫ້ປະຕິບັດຕາມເງື່ອນໄຂທີ່ໄດ້ຮັບອະນຸຍາດ. ຖ້າຫາກວ່າທາງບໍລິສັດເຄື່ອນໄຫວຜິດຕໍ່ລະບຽບກົດໝາຍ ຫຼື ເຮັດວຽກບໍ່ຖືກຕາມເປົ້າໝາຍທີ່ກຳນົດໃຫ້, ທາງບໍລິສັດຈະເປັນຜູ້ຮັບຜິດຊອບທຸກປະການຕໍ່ກົດໝາຍ ແລະ ຕໍ່ປະເທດຊາດ. ຈຶ່ງສະເໜີມາຍັງທ່ານເພື່ອພິຈາລະນາ ແລະ ດຳເນີນການຕາມຄວາມຕ້ອງການດັ່ງກ່າວ.</p>
+    <div class="sign-block" style="text-align:right;margin-top:24pt;font-weight:bold;font-size:12pt">
+      <div>ອຳນວຍການບໍລິສັດ</div>
     </div>
   </div>`;
 }
